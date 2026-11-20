@@ -1,0 +1,265 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>小熊思维乐园 · 发布与体验中心</title>
+  <link rel="icon" href="./xiaoxiong/icon-192.png">
+  <style>
+    :root {
+      --bg: #FDF8F0;
+      --card-bg: #FFFFFF;
+      --ink: #4B3326;
+      --ink-dim: #7A665A;
+      --orange: #D9573B;
+      --orange-bg: #FBEFE9;
+      --yellow: #E3A93B;
+      --yellow-bg: #FDF6E8;
+      --green: #5B8C5A;
+      --green-bg: #EEF5ED;
+      --border: #4B3326;
+      --shadow: rgba(75, 51, 38, 0.12);
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: var(--bg);
+      color: var(--ink);
+      font-family: system-ui, -apple-system, 'PingFang SC', 'Microsoft YaHei', sans-serif;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: max(24px, env(safe-area-inset-top)) 16px max(24px, env(safe-area-inset-bottom));
+      line-height: 1.5;
+    }
+    .container {
+      width: 100%;
+      max-width: 540px;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+    header {
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      padding-top: 4px;
+    }
+    .bear-avatar {
+      width: 76px;
+      height: 76px;
+      filter: drop-shadow(0 4px 12px rgba(75, 51, 38, 0.18));
+      animation: gentle-bob 3s ease-in-out infinite;
+    }
+    @keyframes gentle-bob {
+      0%, 100% { transform: translateY(0); }
+      50% { transform: translateY(-4px); }
+    }
+    h1 {
+      font-size: 24px;
+      font-weight: 900;
+      color: var(--ink);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+    .subtitle {
+      font-size: 13.5px;
+      color: var(--ink-dim);
+      font-weight: 500;
+    }
+    .card-list {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+    .portal-card {
+      background: var(--card-bg);
+      border: 2.6px solid var(--border);
+      border-radius: 22px;
+      padding: 20px 18px;
+      box-shadow: 0 8px 20px var(--shadow);
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      position: relative;
+      overflow: hidden;
+      transition: transform 0.2s, box-shadow 0.2s;
+    }
+    .portal-card:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 12px 24px rgba(75, 51, 38, 0.18);
+    }
+    .card-tag {
+      position: absolute;
+      top: 16px;
+      right: 16px;
+      font-size: 11.5px;
+      font-weight: 800;
+      padding: 3px 10px;
+      border-radius: 999px;
+      border: 1.5px solid var(--border);
+    }
+    .tag-prod {
+      background: #D5E8D4;
+      color: #274E13;
+    }
+    .tag-test {
+      background: #FFE6CC;
+      color: #B45F06;
+    }
+    .card-header {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding-right: 70px;
+    }
+    .card-icon {
+      font-size: 32px;
+      line-height: 1;
+    }
+    .card-title {
+      font-size: 19px;
+      font-weight: 800;
+      color: var(--ink);
+    }
+    .card-desc {
+      font-size: 13px;
+      color: var(--ink-dim);
+      line-height: 1.5;
+    }
+    .card-features {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      background: var(--bg);
+      border-radius: 14px;
+      padding: 10px 12px;
+      font-size: 12.5px;
+      color: var(--ink);
+    }
+    .card-features li {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .btn-action {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      text-decoration: none;
+      font-size: 16px;
+      font-weight: 800;
+      padding: 13px 18px;
+      border-radius: 16px;
+      border: 2px solid var(--border);
+      box-shadow: 0 4px 0 var(--border);
+      cursor: pointer;
+      transition: all 0.12s ease;
+      touch-action: manipulation;
+    }
+    .btn-action:active {
+      transform: translateY(3px);
+      box-shadow: 0 1px 0 var(--border);
+    }
+    .btn-prod {
+      background: var(--orange);
+      color: #FFFDF9;
+    }
+    .btn-test {
+      background: var(--yellow);
+      color: var(--ink);
+    }
+    .tips-box {
+      background: rgba(251, 243, 228, 0.85);
+      border: 1.5px dashed #A98D6E;
+      border-radius: 16px;
+      padding: 12px 14px;
+      font-size: 12.5px;
+      color: #6E533F;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+    .tips-title {
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      color: var(--ink);
+    }
+    footer {
+      text-align: center;
+      font-size: 11.5px;
+      color: #A98D6E;
+      margin-top: 4px;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <svg class="bear-avatar" viewBox="0 0 120 120">
+        <!-- 暖暖绘本手绘小熊头像 -->
+        <circle cx="34" cy="34" r="18" fill="#B37C51" stroke="#4B3326" stroke-width="4.5"/>
+        <circle cx="34" cy="34" r="9" fill="#F4D3B4"/>
+        <circle cx="86" cy="34" r="18" fill="#B37C51" stroke="#4B3326" stroke-width="4.5"/>
+        <circle cx="86" cy="34" r="9" fill="#F4D3B4"/>
+        <ellipse cx="60" cy="68" rx="42" ry="38" fill="#B37C51" stroke="#4B3326" stroke-width="4.5"/>
+        <!-- 腮红 -->
+        <circle cx="36" cy="72" r="7" fill="#E88873" opacity="0.55"/>
+        <circle cx="84" cy="72" r="7" fill="#E88873" opacity="0.55"/>
+        <!-- 眼睛与高光 -->
+        <ellipse cx="44" cy="60" rx="4.5" ry="5.5" fill="#4B3326"/>
+        <circle cx="43" cy="58" r="1.8" fill="#FFFDF9"/>
+        <ellipse cx="76" cy="60" rx="4.5" ry="5.5" fill="#4B3326"/>
+        <circle cx="75" cy="58" r="1.8" fill="#FFFDF9"/>
+        <!-- 浅色口鼻区 -->
+        <ellipse cx="60" cy="75" rx="20" ry="15" fill="#FDF3E5" stroke="#4B3326" stroke-width="3"/>
+        <ellipse cx="60" cy="68" rx="6.5" ry="4.5" fill="#4B3326"/>
+        <path d="M60 72.5 v 4 m -5 0 c 2.5 3.5, 7.5 3.5, 10 0" stroke="#4B3326" stroke-width="3" stroke-linecap="round" fill="none"/>
+      </svg>
+      <h1>小熊思维乐园</h1>
+      <p class="subtitle">版本发布与体验中心 · Portal</p>
+    </header>
+
+    <div class="card-list">
+      <!-- 卡片 1：正式版 -->
+      <section class="portal-card">
+        <span class="card-tag tag-prod">推荐日常玩 · v68</span>
+        <div class="card-header">
+          <span class="card-icon">🐻</span>
+          <div>
+            <h2 class="card-title">正式版 · 小熊思维乐园</h2>
+            <p class="card-desc">适合孩子日常游玩，进度云端同步，稳定纯净</p>
+          </div>
+        </div>
+        <ul class="card-features">
+          <li>✨ 8 个生活化绘本故事（含《小熊的家》寻物）全量支持童声双语互动与整局英文模式</li>
+          <li>☁️ 云端保存与家庭同步，无任何测试控制栏干扰</li>
+          <li>🎯 专为 2~3 岁儿童定制的零挫败操作与鼓励式反馈</li>
+        </ul>
+        <a class="btn-action btn-prod" href="./xiaoxiong/">
+          👉 进入正式乐园
+        </a>
+      </section>
+
+    </div>
+
+    <!-- 底部家长提示 -->
+    <aside class="tips-box">
+      <div class="tips-title">💡 家长快捷安装小提示：</div>
+      <div>孩子的 iPad 建议在 Safari 打开【正式版】后，点击右上角分享图标，选择<b>「添加到主屏幕」</b>，桌面图标一按即进入全屏正式游戏！</div>
+    </aside>
+
+    <footer>
+      小熊思维乐园 · Cloudflare Pages 静态与边缘加速托管
+    </footer>
+  </div>
+</body>
+</html>

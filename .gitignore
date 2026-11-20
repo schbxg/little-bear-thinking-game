@@ -1,0 +1,9 @@
+src/dist/
+src/site/
+src/xiaoxiong.html
+__pycache__/
+*.pyc
+.wrangler/
+.env
+.env.*
+*.key

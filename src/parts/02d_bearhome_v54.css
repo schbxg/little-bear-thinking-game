@@ -1,0 +1,695 @@
+
+/* 《小熊的家》无边框全屏沉浸画幅（v66 ENG-140：去画框、去文字栏、去站末横幅，与前 7 故事统一） */
+.bh-room-wrap {
+  width: 100%;
+  max-width: min(96vw, 960px);
+  margin: 0 auto;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: manipulation;
+}
+
+/* 顶部纯图形迷你手绘 SVG 提示槽（轻盈居中胶囊，零文字、零系统 Emoji） */
+.bh-target-card {
+  background: rgba(251, 243, 228, 0.92);
+  border: 2.2px solid rgba(75, 51, 38, 0.55);
+  border-radius: 999px;
+  padding: 5px 14px;
+  margin-bottom: 6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  box-shadow: 0 3px 8px rgba(75, 51, 38, 0.08);
+  animation: bh-fade-in 0.3s ease-out;
+  box-sizing: border-box;
+  width: auto;
+  max-width: 100%;
+}
+
+.bh-target-slots {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.bh-target-item {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  border: 2.2px dashed #9C6B44;
+  background: #FFF9ED;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 4px;
+  box-sizing: border-box;
+  transition: all 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+  position: relative;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.bh-target-item svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.bh-target-item:active {
+  transform: scale(0.92);
+}
+
+.bh-target-item.found {
+  border-style: solid;
+  border-color: #8FAE83;
+  background: #EBF4E8;
+  transform: scale(1.1);
+}
+
+.bh-target-item.found::after {
+  content: '✓';
+  position: absolute;
+  bottom: -2px;
+  right: -2px;
+  background: #8FAE83;
+  color: #fff;
+  font-size: 11px;
+  font-weight: 900;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1.5px solid #4B3326;
+}
+
+/* 无边框全屏沉浸绘本场景视口 */
+.bh-scene-stage {
+  width: 100%;
+  aspect-ratio: 800 / 540;
+  max-height: min(68vh, 580px);
+  position: relative;
+  background: #F2DDBF;
+  border: none;
+  border-radius: 20px;
+  overflow: hidden;
+  box-shadow: none;
+  box-sizing: border-box;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+/* 双容器归类拖错时的温和轻跳暖黄发光引导（ENG-142） */
+.bh-container-hint {
+  animation: bh-glow 0.55s ease-in-out 2;
+  filter: drop-shadow(0 0 18px #E3A93B);
+}
+
+/* 场景 SVG 与图层 */
+.bh-scene-svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+/* 可交互寻物对象（大尺寸与超大触控热区） */
+.bh-item {
+  cursor: pointer;
+  outline: none;
+  touch-action: none;
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+  -webkit-user-select: none;
+  transform-box: fill-box;
+  transform-origin: center center;
+  transition: filter 0.2s ease, opacity 0.3s ease;
+}
+
+.bh-item:hover {
+  filter: brightness(1.1) drop-shadow(0 4px 10px rgba(227, 169, 59, 0.6));
+}
+
+.bh-item:active,
+.bh-item.bh-pressing {
+  filter: brightness(1.18) drop-shadow(0 6px 16px rgba(227, 169, 59, 0.85));
+}
+
+.bh-item.bh-dragging {
+  transition: none !important;
+  opacity: 0.95;
+  filter: drop-shadow(0 14px 30px rgba(75, 51, 38, 0.55)) !important;
+  cursor: grabbing !important;
+}
+
+/* 容器内收纳成功跳出弹现动画 */
+.bh-pop-appear {
+  animation: bh-pop-in 0.45s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+  transform-origin: center center;
+}
+
+@keyframes bh-pop-in {
+  0% {
+    opacity: 0;
+    transform: scale(0.3) translateY(20px);
+  }
+  60% {
+    transform: scale(1.18) translateY(-4px);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+/* 物品呼吸与温和提示 */
+.bh-item.wobble {
+  animation: bh-wobble 1.2s ease-in-out infinite;
+}
+
+.bh-item.hint-glow {
+  animation: bh-glow 1.4s ease-in-out infinite, bh-wobble 1.2s ease-in-out infinite;
+  filter: drop-shadow(0 0 16px #E3A93B) !important;
+}
+
+/* 点错时的温和晃动，无惩罚 */
+.bh-soft-shake {
+  animation: bh-shake 0.35s ease-in-out;
+}
+
+/* 站末通关大横幅 */
+.bh-banner {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%) scale(0.6);
+  background: #FFF9ED;
+  border: 3.5px solid #4B3326;
+  border-radius: 24px;
+  padding: 16px 30px;
+  box-shadow: 0 12px 30px rgba(75, 51, 38, 0.25);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  z-index: 50;
+  opacity: 0;
+  pointer-events: none;
+  transition: all 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.bh-banner.show {
+  opacity: 1;
+  transform: translate(-50%, -50%) scale(1);
+}
+
+.bh-banner-title {
+  font-size: 26px;
+  font-weight: 900;
+  color: #D9573B;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.bh-banner-sub {
+  font-size: 16px;
+  color: #4B3326;
+  font-weight: 700;
+}
+
+/* 动画定义 */
+@keyframes bh-wobble {
+  0%, 100% { transform: rotate(0deg); }
+  25% { transform: rotate(-5deg) scale(1.06); }
+  75% { transform: rotate(5deg) scale(1.06); }
+}
+
+@keyframes bh-glow {
+  0%, 100% { filter: drop-shadow(0 0 6px rgba(227, 169, 59, 0.5)); }
+  50% { filter: drop-shadow(0 0 18px rgba(227, 169, 59, 1)); }
+}
+
+@keyframes bh-shake {
+  0%, 100% { transform: translateX(0); }
+  20%, 60% { transform: translateX(-6px); }
+  40%, 80% { transform: translateX(6px); }
+}
+
+@keyframes bh-fade-in {
+  from { opacity: 0; transform: translateY(-8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+/* 适配移动端竖屏（iPhone 15 Pro Max 430px 等宽屏幕，优化黄金操作区与饱满大画幅） */
+@media (orientation: portrait) and (max-width: 600px) {
+  #bh-bar {
+    padding: max(4px, env(safe-area-inset-top, 0px)) 6px 4px 6px;
+    gap: 4px;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    font-size: 11px;
+    box-sizing: border-box;
+    -webkit-overflow-scrolling: touch;
+  }
+  #bh-bar .bh-brand {
+    font-size: 11px;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+  #bh-bar .bh-btn-group {
+    display: flex;
+    flex-wrap: nowrap;
+    gap: 4px;
+    flex-shrink: 0;
+  }
+  .bh-btn {
+    padding: 2px 7px;
+    font-size: 11px;
+    border-radius: 10px;
+    white-space: nowrap;
+  }
+
+  /* 消除正式版外层容器的垂直死居中与巨大边距，紧凑贴合上半屏操作手区 */
+  body:has(#bh-stage-wrap) main {
+    padding: 0 8px;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-start;
+  }
+
+  body:has(#bh-stage-wrap) #play {
+    margin: 0;
+    padding: calc(max(6px, env(safe-area-inset-top, 0px)) + 12px) 0 10px 0;
+    min-height: auto;
+    justify-content: flex-start;
+    gap: 6px;
+  }
+
+  body:has(#bh-stage-wrap) #choices {
+    width: 100%;
+    margin: 0;
+  }
+
+  .bh-room-wrap {
+    margin-top: 0;
+    padding: 0;
+    width: 100%;
+    box-sizing: border-box;
+  }
+
+  .bh-target-card {
+    padding: 4px 12px;
+    border-radius: 999px;
+    margin-bottom: 6px;
+    width: auto;
+  }
+
+  .bh-target-item {
+    width: 38px;
+    height: 38px;
+    padding: 3px;
+  }
+
+  .bh-scene-stage {
+    border-radius: 18px;
+    width: 100%;
+    aspect-ratio: auto;
+    height: clamp(360px, 54vh, 520px);
+    background: linear-gradient(to bottom, #F2DDBF 0%, #F2DDBF 66%, #D9B48A 66%, #D9B48A 100%);
+    box-shadow: none;
+  }
+
+  .bh-scene-svg {
+    object-fit: contain;
+  }
+}
+
+/* ===== 版本 54（S-63）：ENG-110 手机竖屏画幅铺满、野餐纯视觉大木牌、关卡调度导航、拼图底衬、沙堡大小区分 ===== */
+@media (orientation: portrait) and (max-width: 600px) {
+  .qst {
+    width: min(94vw, 440px);
+    height: clamp(410px, 54.4vh, 530px);
+    border-radius: calc(var(--u) * 3);
+    box-shadow: 0 8px 20px rgba(75, 51, 38, 0.18);
+    transition: height 0.3s ease, transform 0.2s ease;
+  }
+
+  body.thA #play .qmech .tray {
+    width: min(94vw, 440px);
+    background: rgba(251, 243, 228, 0.94);
+    border: 2.6px solid #4B3326;
+    border-radius: calc(var(--u) * 2.4);
+    box-shadow: 0 6px 16px rgba(75, 51, 38, 0.14), inset 0 2px 0 rgba(255, 255, 255, 0.7);
+    padding: calc(var(--u) * 1) calc(var(--u) * 1.4);
+    gap: calc(var(--u) * 1.2);
+    margin-top: calc(var(--u) * 0.8);
+    box-sizing: border-box;
+    align-items: center;
+  }
+
+  body.thA #play .qmech .tray:empty {
+    display: none;
+  }
+
+  /* 海边堆沙堡（qb-castle）：严格保持 --qw 真实大小阶梯比例，单排底部对齐直观比大小 */
+  body.thA #play .qb-castle .tray {
+    flex-wrap: nowrap;
+    justify-content: space-evenly;
+    align-items: flex-end;
+    padding: calc(var(--u) * 0.8) calc(var(--u) * 1);
+    gap: calc(var(--u) * 1);
+    height: auto;
+    min-height: 0;
+  }
+  body.thA #play .qb-castle .tray .qp {
+    width: calc(var(--u) * var(--qw, 10) * 0.62);
+    max-width: none;
+    min-width: 0;
+    min-height: 0;
+    height: auto;
+    flex: 0 0 auto;
+    margin: 0;
+    padding: 4px;
+    box-sizing: content-box;
+  }
+  body.thA #play .qb-castle .tray .qp svg {
+    width: 100%;
+    max-width: none;
+    height: auto;
+    display: block;
+  }
+
+  .qz, .qz[data-p] {
+    height: calc(var(--u) * 11);
+  }
+
+  .pcakewrap {
+    width: calc(var(--u) * 52);
+  }
+
+  #play .gbeds, #play .gbeds.n2 {
+    gap: calc(var(--u) * 1.6);
+    width: 95%;
+    max-width: 400px;
+    margin: 0 auto;
+  }
+}
+
+/* 野餐中途换分法：纯视觉手绘大木牌徽章（彻底去掉文字，13 第 8 节 7.98） */
+.p114-badge {
+  position: absolute;
+  top: -34px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  border: 2.8px solid #4B3326;
+  box-shadow: 0 4px 10px rgba(75, 51, 38, 0.22);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  z-index: 20;
+  pointer-events: none;
+  box-sizing: border-box;
+  transition: transform 0.4s cubic-bezier(0.34, 1.56, 0.64, 1), background 0.3s;
+}
+
+.p114-badge::before {
+  content: '';
+  position: absolute;
+  top: -7px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 8px;
+  height: 8px;
+  border: 2px solid #4B3326;
+  border-radius: 50%;
+  background: #FFFDF9;
+  box-sizing: border-box;
+}
+
+.p114-badge .badge-txt,
+.p114-badge .badge-dot {
+  display: none;
+}
+
+.p114-badge.badge-red {
+  background: radial-gradient(circle at 35% 35%, #FF6647 0%, #D94426 65%, #B82F14 100%);
+  border-color: #4B3326;
+}
+
+.p114-badge.badge-yellow {
+  background: radial-gradient(circle at 35% 35%, #FFE266 0%, #F5B81B 65%, #D4960B 100%);
+  border-color: #4B3326;
+}
+
+.badge-inner-ring {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  border: 1.8px dashed rgba(255, 255, 255, 0.55);
+  pointer-events: none;
+}
+
+.p114-badge.badge-eat,
+.p114-badge.badge-play {
+  background: #FFF9F0;
+  border-color: #4B3326;
+}
+
+.p114-badge .badge-obj {
+  width: 32px;
+  height: 32px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.p114-badge .badge-obj svg {
+  width: 100%;
+  height: auto;
+  max-height: 28px;
+  filter: drop-shadow(0 2px 3px rgba(75, 51, 38, 0.22));
+}
+
+.flip-badge {
+  animation: p114Flip 0.6s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+@keyframes p114Flip {
+  0% { transform: translateX(-50%) rotateY(0deg) scale(1); }
+  50% { transform: translateX(-50%) rotateY(90deg) scale(1.25); }
+  100% { transform: translateX(-50%) rotateY(0deg) scale(1); }
+}
+
+.p114-hint-hop {
+  animation: p114Hop 0.45s ease 2;
+}
+
+@keyframes p114Hop {
+  0%, 100% { transform: translateX(-50%) translateY(0); }
+  50% { transform: translateX(-50%) translateY(-10px); }
+}
+
+@media (orientation: portrait) and (max-width: 600px) {
+  .p114-badge {
+    top: -28px;
+    width: 38px;
+    height: 38px;
+    border-width: 2.4px;
+  }
+  .badge-inner-ring {
+    width: 26px;
+    height: 26px;
+  }
+  .p114-badge .badge-obj {
+    width: 26px;
+    height: 26px;
+  }
+  .p114-badge .badge-obj svg {
+    max-height: 24px;
+  }
+}
+
+/* 家长陪玩导航条（13 第 8 节 7.99：防儿童误触微型调度浮层） */
+.stage-nav-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 2000;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding-top: max(55px, env(safe-area-inset-top));
+  pointer-events: auto;
+}
+
+.stage-nav-modal[hidden] {
+  display: none !important;
+}
+
+.stage-nav-mask {
+  position: absolute;
+  inset: 0;
+  background: rgba(75, 51, 38, 0.32);
+  backdrop-filter: blur(2px);
+  -webkit-backdrop-filter: blur(2px);
+  opacity: 0;
+  transition: opacity 0.2s ease;
+}
+
+.stage-nav-modal.open .stage-nav-mask {
+  opacity: 1;
+}
+
+.stage-nav-card {
+  position: relative;
+  z-index: 2;
+  background: #FFFDF9;
+  border: 2.8px solid #4B3326;
+  border-radius: 22px;
+  padding: 10px 16px 14px;
+  box-shadow: 0 10px 28px rgba(75, 51, 38, 0.28);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  transform: translateY(-20px) scale(0.92);
+  opacity: 0;
+  transition: transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1), opacity 0.2s ease;
+}
+
+.stage-nav-modal.open .stage-nav-card {
+  transform: translateY(0) scale(1);
+  opacity: 1;
+}
+
+.stage-nav-tip {
+  font: 700 12px/1.2 system-ui, -apple-system, sans-serif;
+  color: #8C6F59;
+  letter-spacing: 0.5px;
+}
+
+.stage-nav-btns {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.snav-btn {
+  font: 700 14px/1.2 system-ui, -apple-system, sans-serif;
+  color: #4B3326;
+  background: #FAF2E3;
+  border: 2px solid #4B3326;
+  border-radius: 999px;
+  padding: 8px 14px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  box-shadow: 0 3px 8px rgba(75, 51, 38, 0.12);
+  transition: transform 0.1s, background 0.15s;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.snav-btn:active {
+  transform: scale(0.92);
+}
+
+.snav-btn.snav-prev {
+  background: #FDF1ED;
+  color: #D9573B;
+  border-color: #D9573B;
+}
+
+.snav-btn.snav-next {
+  background: #EDF4FA;
+  color: #2F6B9E;
+  border-color: #4F86C6;
+}
+
+.snav-btn.snav-home {
+  background: #FFEFB8;
+  color: #6B4A36;
+  border-color: #B9813A;
+}
+
+.snav-btn.disabled {
+  opacity: 0.35;
+  pointer-events: none;
+  filter: grayscale(1);
+}
+
+@media (orientation: portrait) and (max-width: 600px) {
+  .stage-nav-card {
+    padding: 8px 12px 12px;
+    border-radius: 18px;
+  }
+  .stage-nav-btns {
+    gap: 8px;
+  }
+  .snav-btn {
+    font-size: 13px;
+    padding: 7px 11px;
+  }
+}
+
+/* 拼图底板 1:1 浅印手绘底衬（Ghost Inlay，13 第 8 节 7.100） */
+.qmapf {
+  position: relative;
+}
+
+.qmap-ghost {
+  position: absolute;
+  inset: 2px;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-select: none;
+  z-index: 0;
+  opacity: 0.35;
+  overflow: hidden;
+  border-radius: 7px;
+  display: flex;
+}
+
+.qmap-ghost svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+  filter: saturate(0.85);
+}
+
+.qmslot {
+  position: relative;
+  z-index: 1;
+}
+
+.qmslot.full {
+  z-index: 2;
+}
+
+.qmslot .qp {
+  background: #F2DDBF;
+  border-radius: 4px;
+}
+
+/* 海边堆沙堡通用：托盘沙块底部对齐摆在同一水平线，横屏适度缩放防托盘超高溢出（13 第 8 节 7.101） */
+body.thA #play .qb-castle .tray {
+  --qk: 0.65;
+  align-items: flex-end;
+  flex-wrap: nowrap;
+}
+
+</style>

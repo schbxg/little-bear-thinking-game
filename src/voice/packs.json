@@ -1,0 +1,41 @@
+{
+ "note": "tools/voice/make_voice.py 生成 e2、en1；es1 由 tools/voice/make_es1.py 另打（只加，不改 e2、en1）。不要手改",
+ "packs": [
+  {
+   "id": "e2",
+   "name": "晓晓 HD（新版）",
+   "file": "e2.d449e77212.bin",
+   "index": "e2.d449e77212.json",
+   "count": 819,
+   "total": 819,
+   "bytes": 11780388,
+   "trimmed": true
+  },
+  {
+   "id": "en1",
+   "name": "英文回声（Ana，美国小女孩）",
+   "file": "en1.0e6bf68172.bin",
+   "index": "en1.0e6bf68172.json",
+   "count": 110,
+   "total": 110,
+   "bytes": 630232,
+   "kind": "echo",
+   "voice": "en-US-AnaNeural",
+   "rate": "-10%",
+   "trimmed": true
+  },
+  {
+   "id": "es1",
+   "name": "英文整句（Ana，美国小女孩）",
+   "file": "es1.91dec14220.bin",
+   "index": "es1.91dec14220.json",
+   "count": 134,
+   "total": 134,
+   "bytes": 2390256,
+   "kind": "ensent",
+   "voice": "en-US-AnaNeural",
+   "rate": "-10%",
+   "trimmed": false
+  }
+ ]
+}

@@ -1,0 +1,665 @@
+{
+"note": "英文回声包要说的话（tools/voice/harvest.py 生成，不要手改）。lang=en 用英文声音，lang=zh 用小熊中文声音（e2 里没有的词）",
+"items": [
+{
+"k": "Red",
+"t": "Red!",
+"lang": "en",
+"id": "red"
+},
+{
+"k": "Yellow",
+"t": "Yellow!",
+"lang": "en",
+"id": "yellow"
+},
+{
+"k": "Blue",
+"t": "Blue!",
+"lang": "en",
+"id": "blue"
+},
+{
+"k": "Green",
+"t": "Green!",
+"lang": "en",
+"id": "green"
+},
+{
+"k": "Pink",
+"t": "Pink!",
+"lang": "en",
+"id": "pink"
+},
+{
+"k": "Circle",
+"t": "Circle!",
+"lang": "en",
+"id": "circle"
+},
+{
+"k": "Square",
+"t": "Square!",
+"lang": "en",
+"id": "square"
+},
+{
+"k": "Triangle",
+"t": "Triangle!",
+"lang": "en",
+"id": "triangle"
+},
+{
+"k": "Star",
+"t": "Star!",
+"lang": "en",
+"id": "star"
+},
+{
+"k": "Heart",
+"t": "Heart!",
+"lang": "en",
+"id": "heart"
+},
+{
+"k": "Dog",
+"t": "Dog!",
+"lang": "en",
+"id": "dog"
+},
+{
+"k": "Cat",
+"t": "Cat!",
+"lang": "en",
+"id": "cat"
+},
+{
+"k": "Bunny",
+"t": "Bunny!",
+"lang": "en",
+"id": "bunny"
+},
+{
+"k": "Bear",
+"t": "Bear!",
+"lang": "en",
+"id": "bear"
+},
+{
+"k": "Panda",
+"t": "Panda!",
+"lang": "en",
+"id": "panda"
+},
+{
+"k": "Chick",
+"t": "Chick!",
+"lang": "en",
+"id": "chick"
+},
+{
+"k": "Elephant",
+"t": "Elephant!",
+"lang": "en",
+"id": "elephant"
+},
+{
+"k": "Turtle",
+"t": "Turtle!",
+"lang": "en",
+"id": "turtle"
+},
+{
+"k": "Giraffe",
+"t": "Giraffe!",
+"lang": "en",
+"id": "giraffe"
+},
+{
+"k": "Penguin",
+"t": "Penguin!",
+"lang": "en",
+"id": "penguin"
+},
+{
+"k": "Crab",
+"t": "Crab!",
+"lang": "en",
+"id": "crab"
+},
+{
+"k": "Snail",
+"t": "Snail!",
+"lang": "en",
+"id": "snail"
+},
+{
+"k": "Monkey",
+"t": "Monkey!",
+"lang": "en",
+"id": "monkey"
+},
+{
+"k": "Bee",
+"t": "Bee!",
+"lang": "en",
+"id": "bee"
+},
+{
+"k": "Frog",
+"t": "Frog!",
+"lang": "en",
+"id": "frog"
+},
+{
+"k": "Duck",
+"t": "Duck!",
+"lang": "en",
+"id": "duck"
+},
+{
+"k": "Big",
+"t": "Big!",
+"lang": "en",
+"id": "big"
+},
+{
+"k": "Small",
+"t": "Small!",
+"lang": "en",
+"id": "small"
+},
+{
+"k": "One",
+"t": "One!",
+"lang": "en",
+"id": "one"
+},
+{
+"k": "Two",
+"t": "Two!",
+"lang": "en",
+"id": "two"
+},
+{
+"k": "Three",
+"t": "Three!",
+"lang": "en",
+"id": "three"
+},
+{
+"k": "Four",
+"t": "Four!",
+"lang": "en",
+"id": "four"
+},
+{
+"k": "Five",
+"t": "Five!",
+"lang": "en",
+"id": "five"
+},
+{
+"k": "Apple",
+"t": "Apple!",
+"lang": "en",
+"id": "apple"
+},
+{
+"k": "Banana",
+"t": "Banana!",
+"lang": "en",
+"id": "banana"
+},
+{
+"k": "Grapes",
+"t": "Grapes!",
+"lang": "en",
+"id": "grapes"
+},
+{
+"k": "Strawberry",
+"t": "Strawberry!",
+"lang": "en",
+"id": "strawberry"
+},
+{
+"k": "Orange",
+"t": "Orange!",
+"lang": "en",
+"id": "orange"
+},
+{
+"k": "Watermelon",
+"t": "Watermelon!",
+"lang": "en",
+"id": "watermelon"
+},
+{
+"k": "Carrot",
+"t": "Carrot!",
+"lang": "en",
+"id": "carrot"
+},
+{
+"k": "Fish",
+"t": "Fish!",
+"lang": "en",
+"id": "fish"
+},
+{
+"k": "Bone",
+"t": "Bone!",
+"lang": "en",
+"id": "bone"
+},
+{
+"k": "Cookie",
+"t": "Cookie!",
+"lang": "en",
+"id": "cookie"
+},
+{
+"k": "Bamboo",
+"t": "Bamboo!",
+"lang": "en",
+"id": "bamboo"
+},
+{
+"k": "Flower",
+"t": "Flower!",
+"lang": "en",
+"id": "flower"
+},
+{
+"k": "Balloon",
+"t": "Balloon!",
+"lang": "en",
+"id": "balloon"
+},
+{
+"k": "Car",
+"t": "Car!",
+"lang": "en",
+"id": "car"
+},
+{
+"k": "Bus",
+"t": "Bus!",
+"lang": "en",
+"id": "bus"
+},
+{
+"k": "Cup",
+"t": "Cup!",
+"lang": "en",
+"id": "cup"
+},
+{
+"k": "Bowl",
+"t": "Bowl!",
+"lang": "en",
+"id": "bowl"
+},
+{
+"k": "Bed",
+"t": "Bed!",
+"lang": "en",
+"id": "bed"
+},
+{
+"k": "Pillow",
+"t": "Pillow!",
+"lang": "en",
+"id": "pillow"
+},
+{
+"k": "Umbrella",
+"t": "Umbrella!",
+"lang": "en",
+"id": "umbrella"
+},
+{
+"k": "Scarf",
+"t": "Scarf!",
+"lang": "en",
+"id": "scarf"
+},
+{
+"k": "Spoon",
+"t": "Spoon!",
+"lang": "en",
+"id": "spoon"
+},
+{
+"k": "Soap",
+"t": "Soap!",
+"lang": "en",
+"id": "soap"
+},
+{
+"k": "Light",
+"t": "Light!",
+"lang": "en",
+"id": "light"
+},
+{
+"k": "Socks",
+"t": "Socks!",
+"lang": "en",
+"id": "socks"
+},
+{
+"k": "Dress",
+"t": "Dress!",
+"lang": "en",
+"id": "dress"
+},
+{
+"k": "Coat",
+"t": "Coat!",
+"lang": "en",
+"id": "coat"
+},
+{
+"k": "Sun",
+"t": "Sun!",
+"lang": "en",
+"id": "sun"
+},
+{
+"k": "Moon",
+"t": "Moon!",
+"lang": "en",
+"id": "moon"
+},
+{
+"k": "Butterfly",
+"t": "Butterfly!",
+"lang": "en",
+"id": "butterfly"
+},
+{
+"k": "Bird",
+"t": "Bird!",
+"lang": "en",
+"id": "bird"
+},
+{
+"k": "Pig",
+"t": "Pig!",
+"lang": "en",
+"id": "pig"
+},
+{
+"k": "Sheep",
+"t": "Sheep!",
+"lang": "en",
+"id": "sheep"
+},
+{
+"k": "Hen",
+"t": "Hen!",
+"lang": "en",
+"id": "hen"
+},
+{
+"k": "Egg",
+"t": "Egg!",
+"lang": "en",
+"id": "egg"
+},
+{
+"k": "Corn",
+"t": "Corn!",
+"lang": "en",
+"id": "corn"
+},
+{
+"k": "Cake",
+"t": "Cake!",
+"lang": "en",
+"id": "cake"
+},
+{
+"k": "Ball",
+"t": "Ball!",
+"lang": "en",
+"id": "ball"
+},
+{
+"k": "Tree",
+"t": "Tree!",
+"lang": "en",
+"id": "tree"
+},
+{
+"k": "Kite",
+"t": "Kite!",
+"lang": "en",
+"id": "kite"
+},
+{
+"k": "Boots",
+"t": "Boots!",
+"lang": "en",
+"id": "boots"
+},
+{
+"k": "Shell",
+"t": "Shell!",
+"lang": "en",
+"id": "shell"
+},
+{
+"k": "Hat",
+"t": "Hat!",
+"lang": "en",
+"id": "hat"
+},
+{
+"k": "Horse",
+"t": "Horse!",
+"lang": "en",
+"id": "horse"
+},
+{
+"k": "Milk",
+"t": "Milk!",
+"lang": "en",
+"id": "milk"
+},
+{
+"k": "Block",
+"t": "Block!",
+"lang": "en",
+"id": "block"
+},
+{
+"k": "Book",
+"t": "Book!",
+"lang": "en",
+"id": "book"
+},
+{
+"k": "Robot",
+"t": "Robot!",
+"lang": "en",
+"id": "robot"
+},
+{
+"k": "Bottle",
+"t": "Bottle!",
+"lang": "en",
+"id": "bottle"
+},
+{
+"k": "Key",
+"t": "Key!",
+"lang": "en",
+"id": "key"
+},
+{
+"k": "Hanky",
+"t": "Hanky!",
+"lang": "en",
+"id": "hanky"
+},
+{
+"k": "红色",
+"t": "红色！",
+"lang": "zh",
+"id": "red"
+},
+{
+"k": "黄色",
+"t": "黄色！",
+"lang": "zh",
+"id": "yellow"
+},
+{
+"k": "蓝色",
+"t": "蓝色！",
+"lang": "zh",
+"id": "blue"
+},
+{
+"k": "绿色",
+"t": "绿色！",
+"lang": "zh",
+"id": "green"
+},
+{
+"k": "粉色",
+"t": "粉色！",
+"lang": "zh",
+"id": "pink"
+},
+{
+"k": "大的",
+"t": "大的！",
+"lang": "zh",
+"id": "big"
+},
+{
+"k": "小的",
+"t": "小的！",
+"lang": "zh",
+"id": "small"
+},
+{
+"k": "两",
+"t": "两！",
+"lang": "zh",
+"id": "two"
+},
+{
+"k": "杯子",
+"t": "杯子！",
+"lang": "zh",
+"id": "cup"
+},
+{
+"k": "碗",
+"t": "碗！",
+"lang": "zh",
+"id": "bowl"
+},
+{
+"k": "枕头",
+"t": "枕头！",
+"lang": "zh",
+"id": "pillow"
+},
+{
+"k": "小鸟",
+"t": "小鸟！",
+"lang": "zh",
+"id": "bird"
+},
+{
+"k": "小羊",
+"t": "小羊！",
+"lang": "zh",
+"id": "sheep"
+},
+{
+"k": "母鸡",
+"t": "母鸡！",
+"lang": "zh",
+"id": "hen"
+},
+{
+"k": "玉米",
+"t": "玉米！",
+"lang": "zh",
+"id": "corn"
+},
+{
+"k": "风筝",
+"t": "风筝！",
+"lang": "zh",
+"id": "kite"
+},
+{
+"k": "靴子",
+"t": "靴子！",
+"lang": "zh",
+"id": "boots"
+},
+{
+"k": "贝壳",
+"t": "贝壳！",
+"lang": "zh",
+"id": "shell"
+},
+{
+"k": "帽子",
+"t": "帽子！",
+"lang": "zh",
+"id": "hat"
+},
+{
+"k": "积木",
+"t": "积木！",
+"lang": "zh",
+"id": "block"
+},
+{
+"k": "绘本",
+"t": "绘本！",
+"lang": "zh",
+"id": "book"
+},
+{
+"k": "机器人",
+"t": "机器人！",
+"lang": "zh",
+"id": "robot"
+},
+{
+"k": "verb_open",
+"t": "Open!",
+"lang": "en",
+"id": "verb_open"
+},
+{
+"k": "verb_wash",
+"t": "Wash, wash!",
+"lang": "en",
+"id": "verb_wash"
+},
+{
+"k": "verb_yummy",
+"t": "Yummy, yummy!",
+"lang": "en",
+"id": "verb_yummy"
+},
+{
+"k": "verb_sleep",
+"t": "Sleep, sleep!",
+"lang": "en",
+"id": "verb_sleep"
+}
+]
+}

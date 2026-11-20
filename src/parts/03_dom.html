@@ -1,0 +1,170 @@
+
+<div id="app">
+  <div id="scnbg" aria-hidden="true"></div>
+  <header class="bar">
+    <div class="bar-left">
+      <button class="homeic" id="homeBtn" hidden aria-label="回到小熊的家"><span class="ring"></span><span class="ic" id="homeIc"></span></button>
+      <div class="tray" id="tray" aria-label="贴纸"></div>
+    </div>
+    <div class="bar-btns">
+      <button class="hold gate" id="parentBtn" title="家长：按住 3 秒打开家长中心"><span class="fill"></span>家长（按住 3 秒）</button>
+    </div>
+  </header>
+
+  <main>
+    <section class="screen" id="home">
+      <div class="hero"><span class="hero-bear" id="heroBear" role="img" aria-label="小熊">🐻</span><h1>小熊思维乐园</h1></div>
+      <div class="path" id="path" role="group" aria-label="小熊的故事"></div>
+      <span class="mute-badge" id="muteBadge" hidden>🔇 声音已关（家长中心里可以打开）</span>
+      <p class="warn" id="voiceWarn" hidden></p>
+      <p class="today-p" id="todayLine"></p>
+    </section>
+
+    <section class="screen" id="storyScr" hidden>
+      <div class="story-ic" id="stIc"></div>
+      <h1 id="stTitle"></h1>
+      <p class="story-intro" id="stIntro"></p>
+      <ol class="stops" id="stStops"></ol>
+      <button class="big-btn go-arrow" id="stGo" aria-label="出发"><span class="gi" id="stGoIc"></span><span class="tx" id="stGoT">出发！</span></button>
+    </section>
+
+    <section class="screen" id="play" hidden>
+      <span class="storyline" id="storyLine" hidden></span>
+      <span class="tag" id="tag"></span>
+      <div class="prompt">
+        <div class="cue" id="cue"></div>
+        <div class="ask-row">
+          <p class="ask" id="ask"></p>
+          <button class="replay" id="replay" aria-label="再听一遍"></button>
+        </div>
+      </div>
+      <div class="choices" id="choices"></div>
+    </section>
+
+    <section class="screen" id="end" hidden>
+      <h1 id="endTitle">你真棒！</h1>
+      <div class="end-stickers" id="endStickers"></div>
+      <div class="talk" id="endTalkBox"><button type="button" class="talk-bear" id="endBear" aria-label="小熊，再说一遍"></button><p class="talk-t" id="endTalk"></p></div>
+      <div class="end-go"><button class="big-btn icon-btn" id="toBook" aria-label="去贴贴纸"><span class="gi" id="toBookIc"></span><span class="tx">去贴贴纸</span></button></div>
+      <div class="task-card" id="endTask" hidden></div>
+      <details class="psum"><summary>家长看：这一局的小结</summary><p id="endSum"></p></details>
+    </section>
+
+    <section class="screen" id="sleep" hidden>
+      <div class="sleep-bear" aria-hidden="true"><span class="sb" id="sleepBear">🐻</span><span class="zz" id="sleepZz"></span></div>
+      <h1>小熊睡觉啦</h1>
+      <p class="story-intro talk-t" id="sleepText"></p>
+      <div class="end-go"><button type="button" class="big-btn icon-btn sleep-home" id="sleepHome" aria-label="回小熊的家"><span class="gi" id="sleepHomeIc"></span></button></div>
+      <details class="psum" id="sleepPsum"><summary>家长看：这一局的小结、亲子小任务、再玩 5 分钟</summary><p id="sleepSum"></p>
+      <div class="task-card" id="sleepTask" hidden></div>
+      <div class="home-cta"><button class="hold gate" id="sleepMore"><span class="fill"></span>家长：再玩 5 分钟（按住 3 秒）</button></div></details>
+    </section>
+
+    <section class="screen" id="book" hidden>
+      <h1 class="book-h">我的贴纸册</h1>
+      <div class="book-scene" id="bookScene"></div>
+      <div class="book-tray-wrap"><div class="book-tray" id="bookTray"></div><button type="button" class="big-btn book-home" id="bookHome" aria-label="回小熊的家"><span class="hi" id="bookHomeIc"></span><span class="ht">回小熊的家</span></button></div>
+    </section>
+  </main>
+
+  <div class="toast" id="toast" hidden></div>
+
+  <div class="panel-wrap rep-wrap" id="repWrap" hidden>
+    <div class="panel rep-panel" role="dialog" aria-labelledby="repTitle">
+      <div class="rep-head"><h2 id="repTitle">成长报告</h2><div class="range" id="repRange" role="group" aria-label="时间范围"><button type="button" data-d="7">最近 7 天</button><button type="button" data-d="30">最近 30 天</button><button type="button" data-d="0">全部</button></div></div>
+      <div id="repBody"></div>
+      <textarea id="repCopyBox" class="copybox" hidden readonly aria-label="报告文字"></textarea>
+      <div class="actions"><button type="button" class="btn-sub" id="repCopy">复制文字总结</button><button type="button" class="btn-main" id="repClose">关闭</button></div>
+    </div>
+  </div>
+
+  <div class="panel-wrap rec-wrap" id="recWrap" hidden>
+    <div class="panel" role="dialog" aria-labelledby="recTitle">
+      <h2 id="recTitle">录我的声音</h2>
+      <p class="muted" id="recIntro">点「录音」后说一句话，说完点「停止」（最长 8 秒会自动停）。没开云端保存时，录音只存在这台设备上；开了云端保存，会同步到你自己的 Cloudflare，其他设备也能用。</p>
+      <p class="rec-msg" id="recMsg" hidden></p>
+      <div class="wiz-start" id="wizStart"><button type="button" class="btn-main" id="wizGo">一句一句跟着录（推荐）</button><span class="muted">也可以在下面的列表里挑着录</span></div>
+      <div id="wizBox" hidden></div>
+      <div id="recList" class="rec-list"></div>
+      <div class="actions">
+        <button type="button" class="btn-warn" id="recClear">全部删除</button>
+        <button type="button" class="btn-main" id="recBack">录好了，返回</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="panel-wrap" id="panelWrap" hidden>
+    <form class="panel" id="panel">
+      <h2>家长中心 <small style="font-size:12px;color:var(--ink-soft);font-weight:500">版本 68</small></h2>
+      <button type="button" class="rep-open" id="openRep"><span>📊</span><span><b>查看成长报告</b><small>孩子玩得怎么样、哪里需要多练、怎么调整课程</small></span></button>
+      <fieldset>
+        <legend>课程表</legend>
+        <p class="muted">8 种思维能力，每种 3 级（自控、规则切换与工作记忆已融入 8 个故事）。<b>推荐全部用「自动」</b>：每种能力从 ★ 开始，最近 6 题有 5 题一次答对就升一级；如果当前级别（★★/★★★）最近 4 题有 3 题没一次做对，会跨局悄悄回退一级，练一练里连续两题需要提示也会临时降一级。想一次把所有故事固定在同一级，用下面的「所有故事的难度」（原来首页左上角的难度条，版本 44 起收到这里）。只有某一项明显吃力时，才按「推荐」把它固定低一级，并勾上「重点」——勾了重点的能力，每个故事最后会多一站。「练一练」可以单独练这一种（6 题）。</p>
+        <div class="ct-top"><button type="button" class="btn-main small" id="ctRec">全部按推荐设置</button><label class="ct-all">所有故事的难度 <select id="ctAll"><option value="">选择…</option><option value="0">自动</option><option value="1">固定 ★</option><option value="2">固定 ★★</option><option value="3">固定 ★★★</option></select></label></div>
+        <div class="ctable" id="ctable"></div>
+      </fieldset>
+      <fieldset>
+        <legend>声音</legend>
+        <div class="row">
+          <label><input type="checkbox" id="muteAll">全部静音</label>
+          <label><input type="checkbox" id="voice">语音读题</label>
+          <label><input type="checkbox" id="music">轻柔背景音乐</label>
+          <label><input type="checkbox" id="echo">英文回声：中文局里每放对一样，小熊说一遍它的英文（如「红色！Red!」），说完停一下等孩子跟。只对这台设备有效，关掉就不下载英文声音</label>
+          <label><input type="checkbox" id="enMode">英文模式：打开后，小客人、海边、公园、野餐、农场、生日派对、小熊英雄、小熊的家，每个故事第 1 局中文，第 2 局整局英文，之后一局中文、一局英文轮着来；难度升级后的那一局先用中文。只对这台设备有效，不同步。练一练仍是中文</label>
+        </div>
+        <div class="sound-grid">
+          <label for="voiceSel">读题的声音</label>
+          <div class="inline"><select id="voiceSel"></select><button type="button" class="btn-sub small" id="tryVoice">试听</button></div>
+          <label for="rate">语速</label>
+          <div class="inline"><span class="muted">慢</span><input type="range" id="rate" min="0.65" max="1.1" step="0.05"><span class="muted">快</span></div>
+          <label for="sfx">音效音量</label>
+          <div class="inline"><span class="muted">小</span><input type="range" id="sfx" min="0" max="100" step="5"><span class="muted">大</span><button type="button" class="btn-sub small" id="trySfx">试听</button></div>
+        </div>
+        <p class="muted" id="voiceTip"></p>
+        <p class="muted" id="diag" style="font-family:ui-monospace,Menlo,monospace;font-size:12px"></p>
+      </fieldset>
+      <fieldset>
+        <legend>云端保存</legend>
+        <p class="muted" id="syncStatus"></p>
+        <p class="muted" id="syncRecStatus" aria-live="polite" hidden></p>
+        <p class="sync-code" id="syncCodeBig" hidden></p>
+        <p class="rec-msg" id="syncMsg" hidden></p>
+        <div class="row" id="syncOff"><button type="button" class="btn-main small" id="syncNew">开启云端保存</button><button type="button" class="btn-sub small" id="syncJoinBtn">我已经有同步码</button></div>
+        <div class="row sync-join" id="syncJoin" hidden><input type="text" id="syncInput" placeholder="例如 ABCD-EFGH-JKMN" autocomplete="off" autocapitalize="characters" spellcheck="false"><button type="button" class="btn-main small" id="syncLink">连接</button><button type="button" class="btn-sub small" id="syncJoinCancel">取消</button></div>
+        <div class="row" id="syncOn" hidden><button type="button" class="btn-sub small" id="syncNow">立即同步</button><button type="button" class="btn-warn small" id="syncStop">在这台设备上关闭</button></div>
+        <p class="muted">开启后，游戏进度、贴纸册和录音会尝试自动备份到你的 Cloudflare。换设备或清除本机数据前，请先确认进度和录音都已同步。同步码相当于钥匙，请自己保存好，不要发给别人。</p>
+      </fieldset>
+      <fieldset>
+        <legend>录我的声音</legend>
+        <p class="muted" id="recCount">录过的句子会用你的声音读，没录的用小熊的声音读。</p>
+        <div class="row"><button type="button" class="btn-main small" id="openRec">去录音</button></div>
+      </fieldset>
+      <fieldset>
+        <legend>孩子和时间</legend>
+        <div class="sound-grid">
+          <label for="kidName">孩子的小名</label>
+          <div class="inline"><input type="text" id="kidName" maxlength="6" placeholder="例如 朵朵" autocomplete="off"></div>
+          <label for="dayLimit">每天玩多久</label>
+          <div class="inline"><select id="dayLimit"><option value="0">不限制</option><option value="10">10 分钟</option><option value="12">12 分钟</option><option value="15">15 分钟</option><option value="20">20 分钟</option></select></div>
+        </div>
+        <p class="muted">小熊会用小名夸孩子。到了时间，小熊会在做完当前这题后说「要去睡觉啦」，用故事的方式结束；在睡觉画面按住按钮可以再加 5 分钟。时长只算真正在玩的时间：放下不碰约 3 分钟，小熊会趴下打盹、暂停计时，碰一下屏幕就接着做刚才那题。走开时也可以按住小房子回家，下次点故事接着玩。</p>
+        <div class="row"><button type="button" class="btn-sub small" id="resetDemo">重新显示操作示范</button></div>
+      </fieldset>
+      <fieldset>
+        <legend>其他</legend>
+        <div class="row">
+          <label><input type="checkbox" id="r9">「练一练」每局 9 题（默认 6 题；故事固定 5 站，勾了重点多 1 站）</label>
+          <label><input type="checkbox" id="showText">孩子的页面显示文字（故事名、题目、小熊的话）。默认不显示：孩子不认字，语音照常读；静音时或想看题目时可以打开。只对这台设备有效</label>
+        </div>
+      </fieldset>
+      <div class="actions">
+        <button type="button" class="btn-warn" id="reset">清空进度</button>
+        <button type="submit" class="btn-main">完成</button>
+      </div>
+    </form>
+  </div>
+</div>
+<button type="button" class="buddy" id="buddy" aria-label="小熊，点我再听一遍" hidden></button>
+<div class="buddy-say" id="buddySay" hidden></div>
+<canvas id="fx"></canvas>
+

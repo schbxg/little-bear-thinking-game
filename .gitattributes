@@ -1,0 +1,15 @@
+# 文本文件统一用 LF 换行：Windows 上取出代码再打包，生成的安装包也和现在完全一样
+*.html text eol=lf
+*.js   text eol=lf
+*.mjs  text eol=lf
+*.py   text eol=lf
+*.json text eol=lf
+*.md   text eol=lf
+*.txt  text eol=lf
+.gitignore     text eol=lf
+.gitattributes text eol=lf
+# 二进制文件原样保存
+*.png binary
+*.zip binary
+# Windows 批处理要用 CRLF。含中文的上传脚本必须存成 GBK（ANSI），不能存成 UTF-8，否则双击窗口一闪就关。
+*.bat text eol=crlf

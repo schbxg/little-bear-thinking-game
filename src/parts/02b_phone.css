@@ -1,0 +1,78 @@
+/* ===== 版本 31（ENG-073）：手机竖屏单独一套排法（宽 600 以下的竖屏，如 iPhone 430×750 / 430×932） =====
+   原来的尺寸单位按宽度算，430 宽时只有 iPad 横屏的 45%，东西都缩到一半，下面空一大块。手机竖屏单位放大到约 1.5 倍，
+   横着一排放不下的改成两行（选项 2×2、托盘两行、四个影子 2×2），场景装饰挪开。最小的东西不小于 40px（排排队 4 个除外，见 17 的 ENG-073）。 */
+@media (orientation:portrait) and (max-width:600px){
+  #play{--u:min(1.68vw,1.02vh);--szf:.7px;gap:calc(var(--u)*1.6)}
+  body.thA #play .choices{gap:calc(var(--u)*1.6)}
+  body.thA #play .card{width:calc(var(--u)*16.2);--szf:.5px}   /* 三张一排；比大小的选项卡片里，最大一档也不超出卡片（相邻倍数不变） */
+  body.thA #play .choices.n2 .card{width:calc(var(--u)*26)}
+  body.thA #play .choices.n4{display:grid;grid-template-columns:repeat(2,max-content);justify-content:center}
+  body.thA #play .choices.n4 .card{width:calc(var(--u)*21)}
+  body.thA #play .card .emo{font-size:calc(var(--u)*10.5)}
+  body.thA #play .choices.n2 .card .emo{font-size:calc(var(--u)*14.5)}
+  body.thA #play .choices.n4 .card .emo{font-size:calc(var(--u)*11.4)}
+  #play .row-items .emo{font-size:calc(var(--u)*6)}
+  #play .scene .pet{font-size:calc(var(--u)*4)}   /* 上下旁边：卡片窄，小猫小一点，「旁边」那只不出卡片 */
+  #play .row-items .dot{width:calc(var(--u)*5.6);height:calc(var(--u)*5.6)}
+  body.thA #play .mech{--it:calc(var(--u)*11);gap:calc(var(--u)*2.2)}
+  #play .tray{gap:calc(var(--u)*1.4);padding:calc(var(--u)*1) calc(var(--u)*1.2);max-width:100%}
+  /* 分篮子：两个篮子各占约半屏 */
+  #play .bins{gap:calc(var(--u)*2.4)}
+  body.thA #play .bin.basket{width:calc(var(--u)*24)}
+  #play .bins.n3{gap:calc(var(--u)*1)}
+  #play .bins.n3 .bin.basket{width:calc(var(--u)*15.6)}
+  #play .bin.basket .bin-in .piece{--it:calc(var(--u)*6.4)}
+  /* 排排队：三个空位 16u、四个 11.6u；托盘里照常大小，放进空位后整体缩小 */
+  #play .slots{gap:calc(var(--u)*1);flex-wrap:nowrap}
+  #play .ord4 .slots{gap:calc(var(--u)*.6)}
+  #play .ord3 .slotx{width:calc(var(--u)*16);height:calc(var(--u)*16)}
+  #play .ord4 .slotx{width:calc(var(--u)*11.6);height:calc(var(--u)*11.6)}
+  #play .mech.ord3{--szf:1px}#play .mech.ord4{--szf:.85px}   /* 托盘里照 iPad 的下限（最小一档画出来不小于 40px），托盘排两行 */
+  #play .ord3 .slotx{--szk:.74}
+  #play .ord4 .slotx{--szk:.42}   /* 放进空位后整体缩小，四个放得下一行（相邻倍数不变） */
+  /* 影子、形状回家：四个排成 2×2 */
+  #play .homes{gap:calc(var(--u)*1.6)}
+  #play .homes.n3 .home{width:calc(var(--u)*17)}
+  #play .homes.n4{display:grid;grid-template-columns:repeat(2,max-content);justify-content:center}
+  #play .homes.n4 .home{width:calc(var(--u)*18)}
+  /* 穿珠子：一串 8 颗放得下（版本 34，ENG-101：描边、虚线框算在宽度里，不许换行，最后一颗不会掉到第二行） */
+  #play .bead,#play .gap{width:calc(var(--u)*5.6);height:calc(var(--u)*5.6);box-sizing:border-box}
+  #play .necklace{gap:calc(var(--u)*.6);padding:calc(var(--u)*1.4) calc(var(--u)*1.6);flex-wrap:nowrap}
+  #play .piece.beadp{--it:calc(var(--u)*8.4)}
+  #play .mech.pzm{--pz:min(27vh,72vw)}
+  /* 点一点数：最多 5 个，排两行 */
+  #play .tapline{gap:calc(var(--u)*1.6);max-width:calc(var(--u)*46)}
+  #play .tapit{width:calc(var(--u)*13.5);height:calc(var(--u)*13.5)}
+  #play .tapit .emo{font-size:calc(var(--u)*9.4)}
+  /* 分一分：最多 4 只小兔 */
+  #play .share-row{gap:calc(var(--u)*1.4)}
+  #play .friend > .emo{font-size:calc(var(--u)*9)}
+  #play .plate2{width:calc(var(--u)*11);height:calc(var(--u)*7)}
+  #play .plate2 .piece{--it:calc(var(--u)*6)}
+  /* 翻牌：4 列也放得下 */
+  #play .flipgrid{grid-template-columns:repeat(var(--fc),calc(var(--u)*12.4));gap:calc(var(--u)*1.4)}
+  #play .fcard .f-front .emo{font-size:calc(var(--u)*8.6)}
+  #play .feed{gap:calc(var(--u)*3)}
+  #play .eater{width:calc(var(--u)*22)}
+  #play .eater > .emo{font-size:calc(var(--u)*15)}
+  #play .conn{width:94%}
+  /* 小客人：整个场景跟着放大（个头 1 : 1.5 : 2 不变），间距收紧 */
+  #play .gscene{gap:calc(var(--u)*1.4)}   /* 家长 2026-10-25 选 A：三位排一行 */
+  #play .gseat{padding:calc(var(--u)*.6)}
+  body.thA #play .gplate{gap:3px;padding:4px 6px}
+  #play .gplate i{width:calc(var(--u)*5.4);height:calc(var(--u)*5.4)}
+  #play .gplate .piece,#play .gcups .piece{--it:calc(var(--u)*5.2)}
+  #play .geat .gplate{padding:0 2px}
+  /* 小熊缩小一点，做题区留出它的位置，免得挡住托盘 */
+  .buddy{width:62px;height:62px}
+  body[data-mech] main{padding-bottom:64px}
+  #play .gbeds{gap:calc(var(--u)*1.2)}
+  #play .gbeds.n2{gap:calc(var(--u)*5)}
+  #play .gbed{padding:calc(var(--u)*.8) calc(var(--u)*.6);min-width:0}
+  /* 场景装饰：挪到边上、缩小，不压在题目后面（ENG-073 第 5e 条） */
+  #scnbg .tree,#scnbg .tree.big{width:19vw;bottom:15vh}
+  #scnbg .umb,#scnbg .barn{width:22vw;top:auto;bottom:15vh}
+  #scnbg .prop.br,#scnbg .prop.bl2{width:17vw;bottom:2vh;right:2%}
+  #scnbg .kid.br{width:15vw}
+  #scnbg .cloud{width:24vw}#scnbg .sun{width:15vw}
+}
