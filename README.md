@@ -8,6 +8,16 @@ An ad-free, offline-ready **bilingual (English / Chinese) preschool thinking gam
 - **Play in English**: https://xiaoxiong-game.pages.dev/xiaoxiong/?lang=en
 - **Play in Chinese**: https://xiaoxiong-game.pages.dev/xiaoxiong/?lang=zh
 
+## Screenshots
+
+<table>
+  <tr>
+    <td align="center"><img src="./docs/screenshots/home.png" alt="8 Picture-Book Stories Home" width="280"/><br/><sub><b>8-Story Home Path (EN / 中文)</b></sub></td>
+    <td align="center"><img src="./docs/screenshots/story-play.png" alt="Interactive Story Scene" width="280"/><br/><sub><b>Picture-Book Interaction</b></sub></td>
+    <td align="center"><img src="./docs/screenshots/parent-center.png" alt="Parent Center" width="280"/><br/><sub><b>Parent Center & Controls</b></sub></td>
+  </tr>
+</table>
+
 ## Features
 
 - **8 Picture-Book Stories**: *Bear's Little Guests*, *Bear's Picnic*, *Treasure Hunt*, *Bunny's Birthday*, *Beach Day*, *Farm Helper*, *Hero Bear*, and *Bear's Home*.

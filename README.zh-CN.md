@@ -8,6 +8,16 @@
 - **中文版入口**：https://xiaoxiong-game.pages.dev/xiaoxiong/
 - **英文版入口**：https://xiaoxiong-game.pages.dev/xiaoxiong/?lang=en
 
+## 界面预览
+
+<table>
+  <tr>
+    <td align="center"><img src="./docs/screenshots/home.png" alt="首页 8 个故事小路" width="280"/><br/><sub><b>首页 8 个绘本故事（中英切换）</b></sub></td>
+    <td align="center"><img src="./docs/screenshots/story-play.png" alt="绘本互动关卡" width="280"/><br/><sub><b>《小熊的小客人》互动关卡</b></sub></td>
+    <td align="center"><img src="./docs/screenshots/parent-center.png" alt="家长中心" width="280"/><br/><sub><b>家长中心与课程设置</b></sub></td>
+  </tr>
+</table>
+
 ## 核心特性
 
 - **8 个生活化绘本故事**：《小熊的小客人》《小熊去野餐》《公园寻宝》《小兔的生日派对》《海边一日游》《农场帮帮忙》《小熊英雄》《小熊的家》。
