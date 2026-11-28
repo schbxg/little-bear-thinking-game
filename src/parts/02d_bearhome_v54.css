@@ -113,6 +113,12 @@
   filter: drop-shadow(0 0 18px #E3A93B);
 }
 
+/* 拖拽悬停靠近正确容器时的暖黄呼吸反馈，对齐全游 dragPicker 手感 */
+.bh-container-over {
+  filter: drop-shadow(0 0 12px rgba(255, 196, 70, 0.95)) drop-shadow(0 0 24px rgba(227, 169, 59, 0.75)) brightness(1.04);
+  transition: filter 0.15s ease;
+}
+
 /* 场景 SVG 与图层 */
 .bh-scene-svg {
   width: 100%;
@@ -150,6 +156,15 @@
   filter: drop-shadow(0 14px 30px rgba(75, 51, 38, 0.55)) !important;
   cursor: grabbing !important;
 }
+
+.bh-flight-art {
+  transform-box: fill-box;
+  transform-origin: center;
+  transition: scale 0.32s ease;
+}
+
+.bh-flight-shrink { scale: 0.45; }
+#item-bottle .bh-flight-shrink { scale: 0.36; }
 
 /* 容器内收纳成功跳出弹现动画 */
 .bh-pop-appear {
@@ -229,9 +244,9 @@
 
 /* 动画定义 */
 @keyframes bh-wobble {
-  0%, 100% { transform: rotate(0deg); }
-  25% { transform: rotate(-5deg) scale(1.06); }
-  75% { transform: rotate(5deg) scale(1.06); }
+  0%, 100% { translate: 0; }
+  25% { translate: -4px; }
+  75% { translate: 4px; }
 }
 
 @keyframes bh-glow {
@@ -240,9 +255,9 @@
 }
 
 @keyframes bh-shake {
-  0%, 100% { transform: translateX(0); }
-  20%, 60% { transform: translateX(-6px); }
-  40%, 80% { transform: translateX(6px); }
+  0%, 100% { translate: 0; }
+  20%, 60% { translate: -6px; }
+  40%, 80% { translate: 6px; }
 }
 
 @keyframes bh-fade-in {
@@ -312,6 +327,7 @@
     border-radius: 999px;
     margin-bottom: 6px;
     width: auto;
+    max-width: calc(100% - 112px);
   }
 
   .bh-target-item {

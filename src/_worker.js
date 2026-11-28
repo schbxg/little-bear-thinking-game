@@ -1,6 +1,6 @@
 // 小熊思维乐园 · Cloudflare 云端保存
 // 放在上传包的最外层（和 xiaoxiong 文件夹并列）。
-// 需要在 Cloudflare 项目的 Settings → Bindings 里绑定一个 KV，变量名 XX_KV。
+// XX_DB 保存进度，XX_KV 保存录音并读取尚未迁移的旧进度。
 // 数据按“同步码”的哈希值分开存放；同步码本身不会被保存。
 
 const CODE_RE = /^[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4}$/;
@@ -38,21 +38,32 @@ export default {
 
     try {
       if (parts[0] === 'data' && parts.length === 1) {
+        if (!env.XX_DB) return json({ error: 'no_db' }, 503);
         if (request.method === 'GET') {
-          const raw = await env.XX_KV.get('d:' + h);
+          const row = await env.XX_DB.prepare('SELECT revision, data FROM progress WHERE sync_key = ?').bind(h).first();
+          const raw = row ? row.data : await env.XX_KV.get('d:' + h);
+          const progress = { data: raw ? JSON.parse(raw) : null, revision: row ? row.revision : 0 };
           // ?recs=0：只要进度，不列出录音（省免费额度）
-          if (url.searchParams.get('recs') === '0') return json({ data: raw ? JSON.parse(raw) : null });
+          if (url.searchParams.get('recs') === '0') return json(progress);
           const prefix = 'r:' + h + ':';
           const list = await env.XX_KV.list({ prefix });
           const recs = list.keys.map(k => ({ k: decodeURIComponent(k.name.slice(prefix.length)), t: (k.metadata && k.metadata.t) || 1 }));
-          return json({ data: raw ? JSON.parse(raw) : null, recs });
+          return json({ ...progress, recs });
         }
         if (request.method === 'PUT') {
+          const match = (request.headers.get('If-Match') || '').match(/^"(\d+)"$/);
+          const revision = match ? Number(match[1]) : NaN;
+          if (!Number.isSafeInteger(revision)) return json({ error: 'no_sync_revision' }, 428);
           const text = await request.text();
-          if (text.length > MAX_DATA) return json({ error: 'too_big' }, 413);
+          if (new TextEncoder().encode(text).byteLength > MAX_DATA) return json({ error: 'too_big' }, 413);
           const obj = JSON.parse(text);
           if (!obj || typeof obj !== 'object' || typeof obj.at !== 'number') return json({ error: 'bad_data' }, 400);
-          await env.XX_KV.put('d:' + h, text);
+          // 版本 0 表示该同步码在 D1 中还没有记录，包含从 KV 读取的旧存档。
+          const write = revision === 0
+            ? env.XX_DB.prepare('INSERT INTO progress (sync_key, revision, data) VALUES (?, 1, ?) ON CONFLICT (sync_key) DO NOTHING').bind(h, text)
+            : env.XX_DB.prepare('UPDATE progress SET revision = revision + 1, data = ? WHERE sync_key = ? AND revision = ?').bind(text, h, revision);
+          const { meta } = await write.run();
+          if (meta.changes === 0) return json({ error: 'sync_conflict' }, 412);
           return json({ ok: true });
         }
       }

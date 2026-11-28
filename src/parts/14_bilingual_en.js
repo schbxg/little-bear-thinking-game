@@ -85,7 +85,7 @@ const EN_MAP={
   '看看前面的颜色哦':'look_color','它住在哪里呢再想一想':'where_live','看看样子下一层是什么':'next','看看前面是什么水果哦':'look_fruit','这是吃的还是玩的':'food_toy','这不是我们带来的哦':'not_ours',
   '它的妈妈是谁呢看一看':'who_mom','看看圈里站着谁哦':'who_pen','看看披风的颜色哦':'look_cape','再比一比长短哦':'look_long','它已经有伞啦':'has_umb','看看背上的花纹哦':'look_back',
   '看看影子的样子哦':'look_shadow','不在这里哦再想一想':'not_here',
-  '按住它拖过去':'help_drag','看小手点一点':'help_tap','选一个点一点':'help_choose','按住小房子就能回家':'help_home','再玩一会儿小熊就要睡觉啦':'help_rest',
+  '按住它拖过去':'help_drag','看小手点一点':'help_tap','点一点':'help_tap','选一个点一点':'help_choose','按住小房子就能回家':'help_home','再玩一会儿小熊就要睡觉啦':'help_rest',
   '今天玩得真开心':'fun_day','小熊困啦要去睡觉了明天再来找小熊玩吧':'sleep'
 };
 const EN_RE=[
@@ -107,6 +107,7 @@ function enMap(t){
 function enTxt(id){return [].concat(id).map(i=>EN_TXT[i]||'').filter(Boolean).join(' ')}
 function enTalk(){return !!(G&&G.en&&G.story&&EN_STORY[G.story.id]&&!(SCREEN==='play'&&G.i>=((G.story.steps&&G.story.steps.length)||0)))}
 function enHome(){
+  if(isEnUI()&&(SCREEN==='home'||SCREEN==='storyScr'))return true;
   if(S.enMode!==true||(SCREEN!=='home'&&SCREEN!=='storyScr'))return false;
   const st=nextStory();if(!st||!EN_STORY[st.id])return false;
   const r=resumeFor(st.id);return r?!!r.en:enNext(st);
@@ -117,16 +118,16 @@ function enShould(t){
   const id=enMap(t),one=Array.isArray(id)?id[0]:id;
   return one==='home_invite'||one==='intro'||one==='resume_home'||one==='resume_story'||(typeof one==='string'&&(one.indexOf('invite_')===0||one.indexOf('intro_')===0));
 }
-function enBody(){document.body.classList.toggle('enmode',enTalk()||enHome())}
+function enBody(){document.body.classList.toggle('enmode',enTalk()||enHome()||isEnUI())}
 async function loadEs(){
-  if(S.enMode!==true)return false;const p=ESINFO;if(!p)return false;
-  if(ES&&ES.id===p.id&&(ES.buf||ES.loading))return !!ES.buf;
-  ES={id:p.id,idx:{},dec:{},buf:null,loading:true};
+  if(S.enMode!==true&&!isEnUI())return false;const p=ESINFO;if(!p)return false;
+  if(ES&&ES.id===p.id&&(ES.idxReady||ES.loading)){if(ES.idxReady&&!ES.offlineReady)pullBin(ES);return !!ES.idxReady}
+  const want=p.id;ES={id:p.id,idx:{},dec:{},buf:null,loading:true,file:'voice/'+p.file};
   try{
-    const [ix,bin]=await Promise.all([fetch('voice/'+p.index).then(r=>{if(!r.ok)throw 0;return r.json()}),fetch('voice/'+p.file).then(r=>{if(!r.ok)throw 0;return r.arrayBuffer()})]);
-    if(!ES||ES.id!==p.id)return false;
-    ES.idx=ix;ES.buf=bin;ES.loading=false;drawPackState();return true;
-  }catch(e){if(ES){ES.loading=false;ES.failed=true}drawPackState();return false}
+    const ix=await fetch('voice/'+p.index).then(r=>{if(!r.ok)throw 0;return r.json()});
+    if(!ES||ES.id!==want)return false;
+    ES.idx=ix;bindPack(ES,p);drawPackState();return true;
+  }catch(e){if(ES&&ES.id===want){ES.loading=false;ES.failed=true}drawPackState();return false}
 }
 const esEl=(()=>{try{const a=new Audio();a.setAttribute('playsinline','');a.preload='auto';return a}catch(e){return null}})();
 function esDone(my){if(my!==packTok)return;packSrcs=[];packPlaying=false;speaking=false;applyVol();fireSpeechEnd()}
@@ -136,9 +137,13 @@ function esElPlay(ids,my){
   const next=()=>{
     if(my!==packTok)return;
     if(i>=ids.length)return esDone(my);
-    const id=ids[i++];esEl.onended=()=>{if(my===packTok)setTimeout(next,450)};
-    esEl.onerror=()=>{if(my!==packTok)return;esEl.onended=esEl.onerror=null;window.__enmiss.push(id);esDone(my)};
-    try{esEl.src=enURL(ES,id);const p=esEl.play();if(p&&p.catch)p.catch(()=>{window.__enmiss.push(id);esDone(my)})}catch(e){window.__enmiss.push(id);esDone(my)}
+    const id=ids[i++];
+    sliceURL(ES,id).then(url=>{
+      if(my!==packTok)return;
+      esEl.onended=()=>{if(my===packTok)setTimeout(next,450)};
+      esEl.onerror=()=>{if(my!==packTok)return;esEl.onended=esEl.onerror=null;window.__enmiss.push(id);esDone(my)};
+      try{esEl.src=url;const p=esEl.play();if(p&&p.catch)p.catch(()=>{window.__enmiss.push(id);esDone(my)})}catch(e){window.__enmiss.push(id);esDone(my)}
+    }).catch(()=>{if(my===packTok){window.__enmiss.push(id);esDone(my)}});
   };
   next();
 }
@@ -149,7 +154,7 @@ function sayEn(ids){
   try{speechSynthesis.cancel()}catch(e){}
   if(curSrc){try{curSrc.onended=null;curSrc.stop()}catch(e){}curSrc=null}
   stopPack();const my=packTok;
-  if(!(ES&&ES.buf&&ac&&ids.every(i=>ES.idx[i]))){window.__enmiss.push(ids.join('+'));return}   // 没有整句包就安静，不改用中文或别的声音
+  if(!(ES&&ES.idxReady&&ac&&ids.every(i=>ES.idx[i]))){window.__enmiss.push(ids.join('+'));return}   // 没有整句包就安静，不改用中文或别的声音
   packPlaying=true;speaking=true;applyVol();lastSpeech='英文整句 '+ids.join('+');
   setTimeout(()=>esDone(my),9000);
   if(ES.mode==='el'){esElPlay(ids,my);return}
@@ -216,5 +221,243 @@ const enObs=new MutationObserver(ms=>{if(!enTalk())return;ms.forEach(m=>{
 enObs.observe(document.getElementById('choices')||document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['class']});
 HOOKS.afterShow.push(()=>{enBody()});
 window.__enmap=enMap;
-window.__en=()=>({on:S.enMode===true,round:!!(G&&G.en),talk:enTalk(),home:enHome(),said:window.__ensaid.slice(),miss:window.__enmiss.slice()});
+window.__en=()=>({on:S.enMode===true,lang:isEnUI()?'en':'zh',round:!!(G&&G.en),talk:enTalk(),home:enHome(),said:window.__ensaid.slice(),miss:window.__enmiss.slice()});
+
+/* ===================== 全站中英双语（ZH / EN UI） ===================== */
+let qLang=(/[?&]lang=(en|zh)(?:&|$)/i.exec(location.search)||[])[1]?.toLowerCase()||'';
+function isEnUI(){
+  const l=qLang||S.lang||'';
+  if(l==='en')return true;
+  if(l==='zh')return false;
+  return !/^zh/i.test(navigator.language||'zh');
+}
+const EN_STORY_META={
+  guests:{title:"Bear's Little Guests",intro:"Three little friends are visiting Bear! Let's take care of them.",outro:"Mommy Bunny, Daddy Cat and Mommy Dog are here! Bye-bye!"},
+  picnic:{title:"Bear's Picnic",intro:"Sunny day! Bear is going on a picnic with friends. Let's pack up!",outro:"Picnic time! Yummy, yummy!"},
+  park:{title:"Treasure Hunt",intro:"Little Squirrel hid pinecones in the park! Let's help Bear find them.",outro:"We found the treasure! Squirrel says thank you!"},
+  party:{title:"Bunny's Birthday",intro:"It's Bunny's birthday! Let's help Bear get the party ready.",outro:"The party is ready! Bunny says thank you!"},
+  beach:{title:"Beach Day",intro:"Bear is going to the beach with Mom and Dad!",outro:"Fun at the beach! Bye-bye!"},
+  farm:{title:"Farm Helper",intro:"Bear is helping on Grandpa's farm! Let's load the tractor.",outro:"All done! Grandpa says good helper!"},
+  hero:{title:"Hero Bear",intro:"Little Monster got lost! Bear says: Don't cry, I'll help!",outro:"Thank you, little hero!"},
+  bearhome:{title:"Bear's Home",intro:"Bear is getting ready to go out! Let's help find everything.",outro:"All ready! Let's go play!"}
+};
+const EN_DOMAINS={
+  observe:{name:'Observation',what:'Look closely to spot differences and shapes',levels:['Find the target','Spot small details','Multi-clue search'],life:'Play "I spy something red..." on walks or ask "Where is the cat hiding?"'},
+  classify:{name:'Sorting',what:'Group by color, category, or two rules',levels:['Sort by color','Sort by category','Switch rules'],life:'Sort toys into bins by color or type when tidying up'},
+  compare:{name:'Comparing',what:'Compare sizes and line up in order',levels:['Big & small pairs','Three-size match','Order by size'],life:'Nest bowls by size or compare shoes in the family'},
+  pattern:{name:'Patterns',what:'Spot repeating patterns and guess next',levels:['AB pattern','AAB / ABB pattern','ABC pattern'],life:'Make "red-yellow-red-yellow" block rows or clap-stomp rhythms'},
+  spatial:{name:'Spatial',what:'Shapes, positions, and puzzle pieces',levels:['Shape matching','On / under / beside','Multi-piece puzzles'],life:'Play with shape sorters and 2-4 piece puzzles'},
+  number:{name:'Counting',what:'More & fewer, counting, one-to-one',levels:['One-to-one sharing','Count 1 to 3','Exact amounts'],life:'Share fruit "one for each" and count steps on stairs'},
+  memory:{name:'Memory',what:'Remember what you saw and recall it',levels:['Remember 1-2 items','Memory flip pairs','What is missing?'],life:'Hide one of 3 toys under a cloth and ask "Which one is gone?"'},
+  logic:{name:'Reasoning',what:'Connections, everyday sense, and cause',levels:['Who likes what','Everyday tools','Growth & change'],life:'Ask "What do we bring when it rains?" or sprout a bean together'}
+};
+const ZH_SNAP=new WeakMap(),ZH_ATTR=new WeakMap();
+function i18nEl(el,enVal,prop='textContent'){
+  if(!el)return;
+  if(!ZH_SNAP.has(el))ZH_SNAP.set(el,el[prop]);
+  el[prop]=isEnUI()?enVal:ZH_SNAP.get(el);
+}
+function i18nAttr(el,attr,enVal){
+  if(!el)return;
+  let m=ZH_ATTR.get(el);if(!m){m={};ZH_ATTR.set(el,m)}
+  if(!(attr in m))m[attr]=el.getAttribute(attr)||'';
+  el.setAttribute(attr,isEnUI()?enVal:m[attr]);
+}
+function applyUILang(){
+  const en=isEnUI();
+  document.documentElement.lang=en?'en':'zh-CN';
+  document.title=en?'Little Bear Thinking Land':'小熊思维乐园';
+  const lb=$('#langBtn');
+  if(lb){lb.textContent=en?'中文':'EN';lb.setAttribute('aria-label',en?'切换到中文':'Switch to English')}
+  i18nEl($('#home h1'),'Little Bear Thinking Land');
+  i18nAttr($('#homeBtn'),'aria-label',"Back to Bear's Home");
+  i18nAttr($('#path'),'aria-label',"Bear's Stories");
+  i18nEl($('#muteBadge'),'🔇 Sound muted (turn on in Parent Center)');
+  i18nAttr($('#parentBtn'),'title','Parents: Hold 3s to open Parent Center');
+  const pb=$('#parentBtn');
+  if(pb){
+    if(!ZH_SNAP.has(pb))ZH_SNAP.set(pb,pb.innerHTML);
+    pb.innerHTML=en?'<span class="fill"></span>Parents (Hold 3s)':ZH_SNAP.get(pb);
+  }
+  i18nEl($('#stGoT'),'Go!');
+  i18nAttr($('#stGo'),'aria-label','Go!');
+  i18nAttr($('#replay'),'aria-label','Hear again');
+  i18nEl($('#endTitle'),'Great job!');
+  i18nAttr($('#endBear'),'aria-label','Bear, say it again');
+  i18nEl($('#end .psum summary'),'For Parents: Round Summary');
+  i18nEl($('#sleep h1'),'Bear is sleepy');
+  i18nAttr($('#sleepHome'),'aria-label',"Back to Bear's Home");
+  i18nEl($('#sleepPsum summary'),'For Parents: Summary, Activity & +5 Min');
+  const sm=$('#sleepMore');
+  if(sm){if(!ZH_SNAP.has(sm))ZH_SNAP.set(sm,sm.innerHTML);sm.innerHTML=en?'<span class="fill"></span>Parents: +5 Min (Hold 3s)':ZH_SNAP.get(sm)}
+  i18nAttr($('#buddy'),'aria-label','Bear, tap to hear again');
+  i18nEl($('#repTitle'),'Growth Report');
+  i18nEl($('#repRange button[data-d="7"]'),'Last 7 Days');
+  i18nEl($('#repRange button[data-d="30"]'),'Last 30 Days');
+  i18nEl($('#repRange button[data-d="0"]'),'All Time');
+  i18nEl($('#repCopy'),'Copy Text Summary');
+  i18nEl($('#repClose'),'Close');
+  i18nEl($('#recTitle'),'Record My Voice');
+  i18nEl($('#recIntro'),'Tap Record and speak, then tap Stop (max 8s). Without Cloud Sync, clips stay on this device; with Cloud Sync, they back up to your Cloudflare.');
+  i18nEl($('#wizCore'),'⭐ Record 12 Core Phrases (~3 min, Recommended)');
+  i18nEl($('#wizGo'),'Record All Step-by-Step');
+  i18nEl($('#wizStart > span.muted'),'Or pick individual phrases below');
+  i18nEl($('#recClear'),'Delete All');
+  i18nEl($('#recBack'),'Done, Back');
+  const ph=$('#panel .panel-head h2');
+  if(ph){if(!ZH_SNAP.has(ph))ZH_SNAP.set(ph,ph.innerHTML);ph.innerHTML=en?'Parent Center <small style="font-size:12px;color:var(--ink-soft);font-weight:500">v77</small>':ZH_SNAP.get(ph)}
+  i18nAttr($('#panelClose'),'aria-label','Close Parent Center');
+  i18nEl($('.ptab[data-ptab="daily"]'),'Daily');
+  i18nEl($('.ptab[data-ptab="course"]'),'Course & Report');
+  i18nEl($('.ptab[data-ptab="sync"]'),'Backup & Voice');
+  const legends=[...document.querySelectorAll('#panel fieldset > legend')];
+  const legEn=['Child & Time','Sound & Bilingual','Display & Practice','Curriculum','Cloud Sync','My Voice Recordings'];
+  legends.forEach((l,i)=>{if(legEn[i])i18nEl(l,legEn[i])});
+  i18nEl($('label[for="kidName"]'),"Child's Nickname");
+  i18nAttr($('#kidName'),'placeholder','e.g. Mia');
+  i18nEl($('label[for="dayLimit"]'),'Daily Time Limit');
+  const dlOpts=[...document.querySelectorAll('#dayLimit option')];
+  ['No limit','10 min','12 min','15 min','20 min'].forEach((t,i)=>i18nEl(dlOpts[i],t));
+  i18nEl($('label[for="uiLang"]'),'Language');
+  const ulOpts=[...document.querySelectorAll('#uiLang option')];
+  ['Auto (Browser)','中文','English'].forEach((t,i)=>i18nEl(ulOpts[i],t));
+  i18nEl($('label[for="voiceSel"]'),'Voice');
+  i18nEl($('#tryVoice'),'Test');
+  i18nEl($('label[for="rate"]'),'Speed');
+  i18nEl($('label[for="sfx"]'),'SFX Volume');
+  i18nEl($('#trySfx'),'Test');
+  i18nEl($('#muteAll + span b'),'Mute All');
+  i18nEl($('#voice + span b'),'Read Prompts Aloud');
+  i18nEl($('#music + span b'),'Soft Background Music');
+  i18nEl($('#echo + span b'),'English Echo');
+  i18nEl($('#echo + span small'),'Say English words after Chinese matches (e.g. "Red!"). Local only.');
+  i18nEl($('#enMode + span b'),'ZH/EN Alternating Mode');
+  i18nEl($('#enMode + span small'),'Alternate Chinese and English rounds across all 8 stories. Local only.');
+  i18nEl($('#showText + span b'),'Show Prompt Text on Screen');
+  i18nEl($('#showText + span small'),'Off by default (voice + visuals). Turn on when muted or reading along.');
+  i18nEl($('#r9 + span b'),'9 Rounds per Practice');
+  i18nEl($('#r9 + span small'),'Default 6 rounds (stories always have 5 stops, +1 if Focus is checked).');
+  i18nEl($('#openRep span b'),'View Growth Report');
+  i18nEl($('#openRep span small'),'Progress, strengths, areas to practice, and curriculum tips');
+  i18nEl($('#ctRec'),'Apply Recommended');
+  i18nEl($('#syncNew'),'Enable Cloud Sync');
+  i18nEl($('#syncJoinBtn'),'I Have a Sync Code');
+  i18nEl($('#syncLink'),'Connect');
+  i18nEl($('#syncJoinCancel'),'Cancel');
+  i18nEl($('#syncNow'),'Sync Now');
+  i18nEl($('#syncStop'),'Turn Off on This Device');
+  i18nEl($('#openRec'),'Record Voice');
+  i18nEl($('#panelAdv summary'),'Advanced Diagnostics & Reset');
+  i18nEl($('#reset'),'Reset Progress');
+  i18nEl($('#panel .actions button[type="submit"]'),'Done');
+  i18nEl($('#resetDemo'),'Show Hand Guide Again');
+  enBody();
+}
+const _origDrawHome=drawHome;
+drawHome=function(){
+  _origDrawHome();
+  if(!isEnUI())return;
+  document.querySelectorAll('#path .node').forEach(b=>{
+    const m=EN_STORY_META[b.dataset.id];if(!m)return;
+    const lbl=b.querySelector('.lbl');if(lbl)lbl.textContent=m.title;
+    const tx=b.querySelector('.resume .tx');if(tx)tx.textContent=tx.textContent.replace('接着玩','Continue');
+    const al=b.getAttribute('aria-label')||'';
+    b.setAttribute('aria-label',al.startsWith('接着玩：')?'Continue: '+m.title:m.title);
+  });
+  const left=Math.max(0,Math.ceil(limitToday()-minutesToday()));
+  $('#todayLine').textContent=S.dayLimit?(left>0?`Parents: ~${left} min left today`:"Parents: Time's up for today (hold +5 min on sleep screen)"):'';
+};
+const _origOpenStory=openStory;
+openStory=function(st){
+  _origOpenStory(st);
+  if(!isEnUI()||!st)return;
+  const m=EN_STORY_META[st.id];
+  if(m){$('#stTitle').textContent=m.title;$('#stIntro').textContent=m.intro}
+};
+const _origRenderReport=renderReport;
+renderReport=function(){
+  _origRenderReport();
+  if(!isEnUI())return;
+  const D=repData(REP_DAYS),el=$('#repBody');
+  const stats=el.querySelectorAll('.stat4 .stat span');
+  if(stats[0])stats[0].textContent='Days Played';
+  if(stats[1])stats[1].innerHTML='Total Minutes'+(D.sessions?`<br>~${Math.max(1,Math.round(D.mins/D.sessions))} min/session`:'');
+  if(stats[2])stats[2].textContent='Questions Done';
+  if(stats[3])stats[3].textContent='First-Try Accuracy';
+  const h3s=el.querySelectorAll('.rsec h3');
+  if(h3s[0])h3s[0].textContent='Daily Play Time (Last 14 Days, min)';
+  if(h3s[1])h3s[1].textContent=`Skills · ${REP_DAYS?'Last '+REP_DAYS+' Days':'All Time'}`;
+  const notes=el.querySelectorAll('.rsec .rnote');
+  if(notes[0])notes[0].textContent='Longer bars show higher first-try accuracy without hints. Lighter bars have fewer questions so far. ★ shows current level.';
+  el.querySelectorAll('.dlist .drow:not(.k)').forEach((row,i)=>{
+    const dom=DOMAINS[i],ed=dom&&EN_DOMAINS[dom.id];if(!ed)return;
+    const dn=row.querySelector('.dname');
+    if(dn){const sm=dn.querySelector('small')?.outerHTML||'';dn.innerHTML=`${E(dom.icon)} ${ed.name}${sm}`}
+    const ch=row.querySelector('.chip-s');
+    if(ch){
+      const m={'数据还不够':'Need more data','! 需要多练':'! Practice more','↑ 进步明显':'↑ Improving','✓ 强项':'✓ Strength','稳步练习中':'On track'};
+      if(m[ch.textContent])ch.textContent=m[ch.textContent];
+    }
+  });
+  const disc=el.querySelector('.disclaim');
+  if(disc)disc.textContent='This report reflects in-game practice only and is not a clinical developmental assessment. Children ages 2-4 grow at very different paces.';
+  drawCourse(el.querySelector('#repCt'));
+};
+const _origGoSleep=goSleep;
+goSleep=function(withSummary){
+  _origGoSleep(withSummary);
+  if(!isEnUI())return;
+  const n=kid();
+  $('#sleepText').textContent=`${n?n+', ':''}Bear is sleepy! Time for bed, see you tomorrow!`;
+};
+const _origDrawCourse=drawCourse;
+drawCourse=function(box){
+  _origDrawCourse(box);
+  if(!isEnUI()||!box)return;
+  box.querySelectorAll('.ct-row').forEach(row=>{
+    const d=EN_DOMAINS[row.dataset.id];if(!d)return;
+    const b=row.querySelector('.ct-name b');if(b)b.textContent=d.name;
+    const lv=shownLv(row.dataset.id);
+    const sm=row.querySelector('.ct-name small');
+    if(sm){
+      const mst=sm.querySelector('.mst')?.outerHTML||'';
+      sm.innerHTML=`${mst}Practicing ${'★'.repeat(lv)} ${d.levels[lv-1]||''}`;
+    }
+    const sel=row.querySelector('.ct-lv');
+    if(sel){
+      ['Auto','Fixed ★','Fixed ★★','Fixed ★★★'].forEach((t,i)=>{if(sel.options[i])sel.options[i].textContent=t});
+    }
+    const foc=row.querySelector('.ct-foc');
+    if(foc&&foc.lastChild&&foc.lastChild.nodeType===3)foc.lastChild.textContent=' Focus';
+  });
+};
+const _origOpenPanel=openPanel;
+openPanel=function(){
+  _origOpenPanel();
+  applyUILang();
+  if(isEnUI()){
+    $('#syncStop').textContent='Turn Off on This Device';
+    $('#reset').textContent='Reset Progress';
+  }
+};
+if($('#langBtn'))$('#langBtn').addEventListener('click',()=>{
+  const next=isEnUI()?'zh':'en';
+  qLang='';S.lang=next;
+  store.set('xxs-settings',S);
+  applyUILang();
+  if(isEnUI()){loadEs();loadEcho()}
+  if(!$('#home').hidden)drawHome();
+  if(!$('#panelWrap').hidden)openPanel();
+});
+if($('#uiLang'))$('#uiLang').addEventListener('change',e=>{
+  qLang='';S.lang=e.target.value;
+  store.set('xxs-settings',S);
+  applyUILang();
+  if(isEnUI()){loadEs();loadEcho()}
+  if(!$('#home').hidden)drawHome();
+  if(!$('#panelWrap').hidden)drawCourse($('#ctable'));
+});
+applyUILang();
+if(isEnUI()){loadEs();loadEcho()}
+
 

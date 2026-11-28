@@ -1,113 +1,8 @@
-/* ================= 角色插画：统一画风的小动物 ================= */
+/* ================= 角色插画：统一「暖暖绘本」画风的小动物和物品 ================= */
 // 每个角色是 120×120 的 SVG；眼睛放在 .eyes 里，会自动眨眼。
-const ART=(()=>{
-  const NAVY='#24345A',PINK='#F7A9A0',MOUTH='#6B3F2A';
-  const eye=(x,y,r)=>`<circle cx="${x}" cy="${y}" r="${r}" fill="${NAVY}"/><circle cx="${x+r*.32}" cy="${y-r*.36}" r="${r*.36}" fill="#fff"/>`;
-  const eyes=(x1,x2,y,r=5.4)=>`<g class="eyes" style="transform-origin:${(x1+x2)/2}px ${y}px">${eye(x1,y,r)}${eye(x2,y,r)}</g>`;
-  const eye1=(x,y,r=5.4)=>`<g class="eyes" style="transform-origin:${x}px ${y}px">${eye(x,y,r)}</g>`;
-  const cheeks=(x1,x2,y,rx=6.5)=>`<ellipse cx="${x1}" cy="${y}" rx="${rx}" ry="${rx*.62}" fill="${PINK}" opacity=".85"/><ellipse cx="${x2}" cy="${y}" rx="${rx}" ry="${rx*.62}" fill="${PINK}" opacity=".85"/>`;
-  const smile=(cx,cy,w=6,c=MOUTH)=>`<path d="M${cx-w} ${cy} Q${cx} ${cy+w*.95} ${cx+w} ${cy}" stroke="${c}" stroke-width="2.8" fill="none" stroke-linecap="round"/>`;
-  const shade=(cx=60,cy=114,rx=30)=>`<ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="4" fill="#24345A" opacity=".08"/>`;
-  const svg=(body)=>`<svg viewBox="0 0 120 120" aria-hidden="true">${body}</svg>`;
-  const A={};
-  // 小熊
-  A['🐻']=svg(`${shade()}<ellipse cx="60" cy="96" rx="27" ry="19" fill="#B9784A"/><ellipse cx="60" cy="99" rx="15" ry="11" fill="#F1D3B0"/><ellipse cx="41" cy="110" rx="9" ry="6" fill="#9E6238"/><ellipse cx="79" cy="110" rx="9" ry="6" fill="#9E6238"/>
-    <circle cx="33" cy="24" r="12" fill="#B9784A"/><circle cx="33" cy="24" r="6" fill="#F1D3B0"/><circle cx="87" cy="24" r="12" fill="#B9784A"/><circle cx="87" cy="24" r="6" fill="#F1D3B0"/>
-    <circle cx="60" cy="50" r="34" fill="#B9784A"/><ellipse cx="60" cy="62" rx="14" ry="10.5" fill="#F1D3B0"/><ellipse cx="60" cy="57" rx="5.5" ry="4" fill="${NAVY}"/>${eyes(47,73,46)}${cheeks(39,81,60)}${smile(60,63,5)}`);
-  // 小狗
-  A['🐶']=svg(`${shade()}<ellipse cx="60" cy="97" rx="25" ry="18" fill="#F4D3A1"/><ellipse cx="42" cy="110" rx="8.5" ry="5.5" fill="#E0B57E"/><ellipse cx="78" cy="110" rx="8.5" ry="5.5" fill="#E0B57E"/>
-    <circle cx="60" cy="50" r="33" fill="#F4D3A1"/><ellipse cx="72" cy="42" rx="11" ry="10" fill="#E6B47A"/>
-    <ellipse cx="28" cy="50" rx="10" ry="21" fill="#B9784A" transform="rotate(18 28 50)"/><ellipse cx="92" cy="50" rx="10" ry="21" fill="#B9784A" transform="rotate(-18 92 50)"/>
-    <ellipse cx="60" cy="62" rx="13" ry="10" fill="#FFF1DC"/><ellipse cx="60" cy="57" rx="6" ry="4.4" fill="${NAVY}"/>${eyes(47,73,46)}${cheeks(39,81,60)}${smile(60,63,5)}<path d="M57 66 Q60 75 63 66 Z" fill="#F07C8A"/>`);
-  // 小猫
-  A['🐱']=svg(`${shade()}<ellipse cx="60" cy="97" rx="24" ry="18" fill="#F5A65B"/><path d="M84 100 Q104 92 98 72" stroke="#F5A65B" stroke-width="7" fill="none" stroke-linecap="round"/><ellipse cx="44" cy="110" rx="8" ry="5.5" fill="#E58E43"/><ellipse cx="76" cy="110" rx="8" ry="5.5" fill="#E58E43"/>
-    <path d="M28 40 L32 10 L54 26 Z" fill="#F5A65B"/><path d="M33 34 L35 18 L47 27 Z" fill="#F7B8B0"/><path d="M92 40 L88 10 L66 26 Z" fill="#F5A65B"/><path d="M87 34 L85 18 L73 27 Z" fill="#F7B8B0"/>
-    <ellipse cx="60" cy="52" rx="35" ry="31" fill="#F5A65B"/><path d="M52 24 l2 9 M60 22 v10 M68 24 l-2 9" stroke="#D9772E" stroke-width="3.5" stroke-linecap="round"/>
-    <ellipse cx="60" cy="63" rx="13" ry="9" fill="#FFE6CC"/><path d="M56 58 h8 l-4 4 z" fill="#F07C8A"/>${eyes(46,74,48,5.6)}${cheeks(38,82,61)}${smile(60,63,4.5)}
-    <path d="M26 58 h12 M27 64 l11 -2 M94 58 h-12 M93 64 l-11 -2" stroke="${MOUTH}" stroke-width="1.6" stroke-linecap="round" opacity=".6"/>`);
-  // 小兔子
-  A['🐰']=svg(`${shade()}<ellipse cx="60" cy="98" rx="23" ry="17" fill="#FFFFFF" stroke="#D7DEE8" stroke-width="2"/><circle cx="84" cy="102" r="7" fill="#FFFFFF" stroke="#D7DEE8" stroke-width="2"/>
-    <ellipse cx="45" cy="26" rx="9" ry="24" fill="#FFFFFF" stroke="#D7DEE8" stroke-width="2" transform="rotate(-8 45 26)"/><ellipse cx="45" cy="28" rx="4.5" ry="17" fill="#F7B8C4" transform="rotate(-8 45 28)"/>
-    <ellipse cx="75" cy="26" rx="9" ry="24" fill="#FFFFFF" stroke="#D7DEE8" stroke-width="2" transform="rotate(8 75 26)"/><ellipse cx="75" cy="28" rx="4.5" ry="17" fill="#F7B8C4" transform="rotate(8 75 28)"/>
-    <circle cx="60" cy="60" r="30" fill="#FFFFFF" stroke="#D7DEE8" stroke-width="2"/><ellipse cx="60" cy="68" rx="4.5" ry="3.4" fill="#F07C8A"/>${eyes(48,72,56)}${cheeks(40,80,68)}
-    <path d="M60 71 v4 M55 75 Q60 80 65 75" stroke="${MOUTH}" stroke-width="2.4" fill="none" stroke-linecap="round"/><rect x="56.5" y="76" width="7" height="6" rx="1.5" fill="#fff" stroke="#D7DEE8" stroke-width="1.2"/>`);
-  // 熊猫
-  A['🐼']=svg(`${shade()}<ellipse cx="60" cy="97" rx="26" ry="19" fill="#FFFFFF" stroke="#D7DEE8" stroke-width="2"/><ellipse cx="38" cy="96" rx="8" ry="12" fill="#2B2F3A"/><ellipse cx="82" cy="96" rx="8" ry="12" fill="#2B2F3A"/><ellipse cx="44" cy="111" rx="9" ry="6" fill="#2B2F3A"/><ellipse cx="76" cy="111" rx="9" ry="6" fill="#2B2F3A"/>
-    <circle cx="33" cy="24" r="12" fill="#2B2F3A"/><circle cx="87" cy="24" r="12" fill="#2B2F3A"/><circle cx="60" cy="50" r="34" fill="#FFFFFF" stroke="#D7DEE8" stroke-width="2"/>
-    <ellipse cx="46" cy="47" rx="9" ry="11" fill="#2B2F3A" transform="rotate(-25 46 47)"/><ellipse cx="74" cy="47" rx="9" ry="11" fill="#2B2F3A" transform="rotate(25 74 47)"/>
-    <g class="eyes" style="transform-origin:60px 47px"><circle cx="47" cy="47" r="4.2" fill="#fff"/><circle cx="73" cy="47" r="4.2" fill="#fff"/><circle cx="47.6" cy="47.5" r="2.4" fill="${NAVY}"/><circle cx="72.4" cy="47.5" r="2.4" fill="${NAVY}"/></g>
-    <ellipse cx="60" cy="59" rx="5.5" ry="4" fill="#2B2F3A"/>${cheeks(36,84,62)}${smile(60,65,5)}`);
-  // 小鸡
-  A['🐥']=svg(`${shade(60,114,26)}<path d="M50 108 l-4 6 M50 108 l0 7 M50 108 l4 6 M70 108 l-4 6 M70 108 l0 7 M70 108 l4 6" stroke="#F08A2B" stroke-width="3.5" stroke-linecap="round"/>
-    <circle cx="60" cy="66" r="40" fill="#FFD54A"/><path d="M56 26 Q58 14 64 22 Q70 12 70 26" fill="#FFD54A"/><ellipse cx="24" cy="72" rx="9" ry="15" fill="#F7C531" transform="rotate(20 24 72)"/><ellipse cx="96" cy="72" rx="9" ry="15" fill="#F7C531" transform="rotate(-20 96 72)"/>
-    ${eyes(46,74,58,5.8)}${cheeks(37,83,72)}<path d="M53 68 L67 68 L60 78 Z" fill="#F08A2B" stroke="#E07418" stroke-width="1.5" stroke-linejoin="round"/>`);
-  // 大象
-  A['🐘']=svg(`${shade()}<ellipse cx="60" cy="98" rx="27" ry="17" fill="#9FB4CC"/><rect x="38" y="100" width="14" height="13" rx="6" fill="#8AA2BE"/><rect x="68" y="100" width="14" height="13" rx="6" fill="#8AA2BE"/>
-    <ellipse cx="24" cy="52" rx="20" ry="25" fill="#8AA2BE"/><ellipse cx="26" cy="53" rx="12" ry="16" fill="#F2C4CF"/><ellipse cx="96" cy="52" rx="20" ry="25" fill="#8AA2BE"/><ellipse cx="94" cy="53" rx="12" ry="16" fill="#F2C4CF"/>
-    <circle cx="60" cy="50" r="31" fill="#9FB4CC"/><path d="M54 56 Q52 86 60 92 Q66 96 71 89" stroke="#8AA2BE" stroke-width="12" fill="none" stroke-linecap="round"/><path d="M54 70 h7 M55 79 h7" stroke="#7890B0" stroke-width="2" stroke-linecap="round"/>
-    ${eyes(47,73,46)}${cheeks(39,81,58)}`);
-  // 乌龟（侧面，朝左）
-  A['🐢']=svg(`${shade(64,110,40)}<ellipse cx="44" cy="102" rx="8" ry="7" fill="#9ED39E"/><ellipse cx="84" cy="102" rx="8" ry="7" fill="#9ED39E"/><path d="M104 92 l10 4 l-10 4 z" fill="#9ED39E"/>
-    <path d="M30 96 Q34 46 70 44 Q106 46 108 96 Z" fill="#4FA36B"/><path d="M30 96 h78" stroke="#3E8B57" stroke-width="5" stroke-linecap="round"/>
-    <path d="M58 58 l12 -6 l12 6 v12 l-12 6 l-12 -6 z" fill="#7CC48F"/><path d="M42 80 l8 -10 l8 6 v14 Z M86 70 l8 6 l6 12 h-14 z" fill="#7CC48F"/>
-    <ellipse cx="22" cy="76" rx="17" ry="15" fill="#9ED39E"/>${eye1(16,72,4.6)}<ellipse cx="22" cy="82" rx="4" ry="2.6" fill="${PINK}" opacity=".85"/><path d="M8 80 Q12 84 16 81" stroke="${MOUTH}" stroke-width="2.2" fill="none" stroke-linecap="round"/>`);
-  // 长颈鹿
-  A['🦒']=svg(`${shade(60,114,24)}<rect x="44" y="96" width="9" height="16" rx="4" fill="#E9B23F"/><rect x="67" y="96" width="9" height="16" rx="4" fill="#E9B23F"/><ellipse cx="60" cy="94" rx="22" ry="14" fill="#F6C453"/>
-    <rect x="50" y="40" width="20" height="58" rx="10" fill="#F6C453"/><circle cx="56" cy="60" r="4" fill="#C98A3B"/><circle cx="65" cy="72" r="4.5" fill="#C98A3B"/><circle cx="55" cy="84" r="4" fill="#C98A3B"/><circle cx="70" cy="90" r="3.5" fill="#C98A3B"/>
-    <path d="M50 18 v-10 M70 18 v-10" stroke="#C98A3B" stroke-width="4" stroke-linecap="round"/><circle cx="50" cy="8" r="4" fill="#A86B2E"/><circle cx="70" cy="8" r="4" fill="#A86B2E"/>
-    <ellipse cx="34" cy="22" rx="9" ry="5" fill="#F6C453" transform="rotate(-20 34 22)"/><ellipse cx="86" cy="22" rx="9" ry="5" fill="#F6C453" transform="rotate(20 86 22)"/>
-    <ellipse cx="60" cy="30" rx="22" ry="20" fill="#F6C453"/><ellipse cx="60" cy="40" rx="14" ry="9" fill="#F3D9A8"/><circle cx="56" cy="39" r="1.8" fill="${MOUTH}"/><circle cx="64" cy="39" r="1.8" fill="${MOUTH}"/>${eyes(50,70,27,4.6)}${cheeks(43,77,36,5)}`);
-  // 企鹅
-  A['🐧']=svg(`${shade(60,114,26)}<ellipse cx="49" cy="111" rx="9" ry="5" fill="#F08A2B"/><ellipse cx="71" cy="111" rx="9" ry="5" fill="#F08A2B"/>
-    <ellipse cx="22" cy="74" rx="8" ry="20" fill="#2E3B5C" transform="rotate(25 22 74)"/><ellipse cx="98" cy="74" rx="8" ry="20" fill="#2E3B5C" transform="rotate(-25 98 74)"/>
-    <ellipse cx="60" cy="64" rx="38" ry="46" fill="#2E3B5C"/><path d="M60 40 Q44 22 32 40 Q24 70 38 96 Q60 112 82 96 Q96 70 88 40 Q76 22 60 40 Z" fill="#FFFFFF"/>
-    ${eyes(48,72,50,5.4)}${cheeks(40,80,62)}<path d="M53 58 L67 58 L60 67 Z" fill="#F08A2B" stroke="#E07418" stroke-width="1.5" stroke-linejoin="round"/>`);
-  // 螃蟹
-  A['🦀']=svg(`${shade(60,112,38)}<path d="M30 86 l-14 12 M34 92 l-12 14 M90 86 l14 12 M86 92 l12 14" stroke="#E2553A" stroke-width="5" stroke-linecap="round"/>
-    <path d="M32 70 Q14 60 18 40" stroke="#E2553A" stroke-width="7" fill="none" stroke-linecap="round"/><path d="M88 70 Q106 60 102 40" stroke="#E2553A" stroke-width="7" fill="none" stroke-linecap="round"/>
-    <path d="M18 40 m-12 -8 a13 13 0 1 0 22 -4 l-8 6 z" fill="#F06A4D"/><path d="M102 40 m12 -8 a13 13 0 1 1 -22 -4 l8 6 z" fill="#F06A4D"/>
-    <ellipse cx="60" cy="78" rx="34" ry="24" fill="#F06A4D"/><path d="M50 56 v-14 M70 56 v-14" stroke="#E2553A" stroke-width="4" stroke-linecap="round"/>
-    <g class="eyes" style="transform-origin:60px 40px"><circle cx="50" cy="40" r="7" fill="#fff"/><circle cx="70" cy="40" r="7" fill="#fff"/><circle cx="51" cy="41" r="3.8" fill="${NAVY}"/><circle cx="71" cy="41" r="3.8" fill="${NAVY}"/></g>
-    ${cheeks(42,78,82,5.5)}${smile(60,82,6)}`);
-  // 蜗牛（侧面，朝左）
-  A['🐌']=svg(`${shade(64,108,42)}<path d="M14 104 Q14 84 30 82 L104 96 Q110 104 100 106 Z" fill="#F7D9A8"/>
-    <circle cx="70" cy="66" r="32" fill="#F3A65A"/><path d="M70 66 m-4 0 a4 4 0 1 1 8 0 a10 10 0 1 1 -18 0 a16 16 0 1 1 30 0 a22 22 0 1 1 -42 0" stroke="#C9752B" stroke-width="4" fill="none" stroke-linecap="round"/>
-    <path d="M22 84 Q16 70 12 58 M30 84 Q30 68 32 56" stroke="#E9C38A" stroke-width="3.5" stroke-linecap="round" fill="none"/><circle cx="12" cy="56" r="5" fill="#F7D9A8"/><circle cx="32" cy="54" r="5" fill="#F7D9A8"/>
-    ${eye1(13,56,3)}${eye1(33,54,3)}<ellipse cx="20" cy="94" rx="4.5" ry="3" fill="${PINK}" opacity=".85"/><path d="M9 96 Q13 100 17 97" stroke="${MOUTH}" stroke-width="2" fill="none" stroke-linecap="round"/>`);
-  // 小猴子
-  A['🐵']=svg(`${shade()}<ellipse cx="60" cy="97" rx="24" ry="18" fill="#A86B3C"/><ellipse cx="60" cy="100" rx="13" ry="10" fill="#F3D2A8"/><path d="M84 100 Q106 100 100 78 Q96 70 90 76" stroke="#A86B3C" stroke-width="6" fill="none" stroke-linecap="round"/>
-    <circle cx="25" cy="50" r="12" fill="#A86B3C"/><circle cx="25" cy="50" r="7" fill="#F3D2A8"/><circle cx="95" cy="50" r="12" fill="#A86B3C"/><circle cx="95" cy="50" r="7" fill="#F3D2A8"/>
-    <circle cx="60" cy="50" r="33" fill="#A86B3C"/><path d="M60 42 Q48 26 38 42 Q32 60 42 70 Q60 82 78 70 Q88 60 82 42 Q72 26 60 42 Z" fill="#F3D2A8"/>
-    ${eyes(48,72,48,5)}<circle cx="57" cy="58" r="1.8" fill="${MOUTH}"/><circle cx="63" cy="58" r="1.8" fill="${MOUTH}"/>${cheeks(40,80,62,5.5)}${smile(60,64,7)}`);
-  // 小蜜蜂
-  A['🐝']=svg(`${shade(60,112,26)}<ellipse cx="44" cy="40" rx="15" ry="22" fill="#D8EEFB" opacity=".9" transform="rotate(-25 44 40)"/><ellipse cx="76" cy="40" rx="15" ry="22" fill="#D8EEFB" opacity=".9" transform="rotate(25 76 40)"/>
-    <ellipse cx="60" cy="72" rx="36" ry="32" fill="#FFD54A"/><path d="M30 64 Q60 56 90 64 L92 74 Q60 66 28 74 Z M30 86 Q60 78 90 86 L86 94 Q60 88 34 94 Z" fill="#2B2F3A"/>
-    <path d="M50 42 Q44 26 36 24 M70 42 Q76 26 84 24" stroke="#2B2F3A" stroke-width="3" fill="none" stroke-linecap="round"/><circle cx="36" cy="24" r="4" fill="#2B2F3A"/><circle cx="84" cy="24" r="4" fill="#2B2F3A"/>
-    ${eyes(48,72,52,5)}${cheeks(39,81,58,5)}${smile(60,56,5)}<path d="M60 104 l-4 8 l8 0 z" fill="#2B2F3A"/>`);
-  // 青蛙
-  A['🐸']=svg(`${shade()}<ellipse cx="60" cy="96" rx="28" ry="17" fill="#6CC27B"/><ellipse cx="60" cy="99" rx="17" ry="11" fill="#C8EBC2"/><ellipse cx="36" cy="110" rx="11" ry="5" fill="#57AD66"/><ellipse cx="84" cy="110" rx="11" ry="5" fill="#57AD66"/>
-    <ellipse cx="60" cy="58" rx="40" ry="28" fill="#6CC27B"/><circle cx="38" cy="34" r="15" fill="#6CC27B"/><circle cx="82" cy="34" r="15" fill="#6CC27B"/><circle cx="38" cy="34" r="10" fill="#fff"/><circle cx="82" cy="34" r="10" fill="#fff"/>
-    ${eyes(39,81,35,5.6)}${cheeks(32,88,62,7)}<path d="M40 64 Q60 80 80 64" stroke="#2F6B3A" stroke-width="3.2" fill="none" stroke-linecap="round"/>`);
-  // 小鱼（侧面，朝左）
-  A['🐟']=svg(`${shade(58,108,36)}<path d="M84 60 L112 40 Q106 60 112 80 Z" fill="#3D8FD1"/><path d="M52 34 Q64 20 76 36 Z" fill="#3D8FD1"/>
-    <ellipse cx="56" cy="60" rx="42" ry="28" fill="#4FA3E0"/><path d="M66 38 Q74 60 66 82 M78 42 Q84 60 78 78" stroke="#7FC0EE" stroke-width="5" fill="none" stroke-linecap="round"/>
-    ${eye1(34,54,6)}<ellipse cx="38" cy="68" rx="5" ry="3.2" fill="${PINK}" opacity=".85"/><path d="M18 64 Q22 70 27 66" stroke="${MOUTH}" stroke-width="2.4" fill="none" stroke-linecap="round"/><path d="M58 74 Q64 86 56 92 Q52 82 58 74 Z" fill="#3D8FD1"/>`);
-  // 小鸭子（侧面，朝左）
-  A['🦆']=svg(`${shade(64,112,36)}<path d="M50 104 l-6 8 h12 Z M74 104 l-6 8 h12 Z" fill="#F08A2B"/>
-    <path d="M30 78 Q30 104 64 106 Q100 106 108 74 Q96 82 86 78 Q78 58 60 62 Q40 64 30 78 Z" fill="#FFD54A"/><path d="M62 78 Q80 74 90 88 Q72 96 60 88 Z" fill="#F7C531"/>
-    <circle cx="40" cy="44" r="24" fill="#FFD54A"/><path d="M6 50 Q12 42 22 44 L24 54 Q14 58 6 50 Z" fill="#F08A2B"/>${eye1(34,38,5)}<ellipse cx="44" cy="52" rx="5" ry="3.2" fill="${PINK}" opacity=".85"/><path d="M38 22 Q42 12 48 20" stroke="#FFD54A" stroke-width="5" fill="none" stroke-linecap="round"/>`);
-  // 猫头鹰
-  A['🦉']=svg(`${shade(60,114,26)}<ellipse cx="60" cy="68" rx="36" ry="42" fill="#A0714B"/><ellipse cx="60" cy="80" rx="22" ry="26" fill="#E9CFA9"/><path d="M50 74 q4 4 8 0 M62 74 q4 4 8 0 M50 86 q4 4 8 0 M62 86 q4 4 8 0" stroke="#C9A57A" stroke-width="2.4" fill="none" stroke-linecap="round"/>
-    <path d="M26 30 L36 18 L44 32 Z M94 30 L84 18 L76 32 Z" fill="#A0714B"/><circle cx="44" cy="46" r="15" fill="#fff"/><circle cx="76" cy="46" r="15" fill="#fff"/>${eyes(44,76,46,8)}
-    <path d="M55 56 L65 56 L60 66 Z" fill="#F08A2B"/><ellipse cx="24" cy="74" rx="8" ry="20" fill="#8B5E3C" transform="rotate(12 24 74)"/><ellipse cx="96" cy="74" rx="8" ry="20" fill="#8B5E3C" transform="rotate(-12 96 74)"/><path d="M50 108 v6 M54 108 v6 M66 108 v6 M70 108 v6" stroke="#F08A2B" stroke-width="3" stroke-linecap="round"/>`);
-  // 小狗（侧面，用于“方向不一样”）
-  A['🐕']=svg(`${shade(62,112,38)}<path d="M96 70 Q112 58 108 46" stroke="#E6B47A" stroke-width="7" fill="none" stroke-linecap="round"/><rect x="38" y="84" width="10" height="24" rx="5" fill="#E6B47A"/><rect x="80" y="84" width="10" height="24" rx="5" fill="#E6B47A"/>
-    <ellipse cx="66" cy="78" rx="34" ry="18" fill="#F4D3A1"/><ellipse cx="74" cy="76" rx="12" ry="9" fill="#E6B47A"/><circle cx="34" cy="52" r="22" fill="#F4D3A1"/><ellipse cx="16" cy="60" rx="12" ry="9" fill="#FFF1DC"/><ellipse cx="7" cy="56" rx="5" ry="4" fill="${NAVY}"/>
-    <ellipse cx="44" cy="54" rx="9" ry="17" fill="#B9784A" transform="rotate(-12 44 54)"/>${eye1(28,46,4.8)}<ellipse cx="28" cy="60" rx="4.5" ry="3" fill="${PINK}" opacity=".85"/>`);
-  return A;
-})();
+const ART={};
 /* ================= 版本 30：「暖暖绘本」画风的小动物和物品（ENG-061，文档 13 第 9 节） =================
-   深棕描边、实心小圆点眼睛、淡腮红；题目里原来用 emoji 的东西都换成这里的手绘图（贴纸仍是 emoji）。
+   深棕描边、实心小圆点眼睛、淡腮红；题目里原来用 emoji 的东西都换成这里的手绘图。
    E() 遇到 ART 里有的就画图，所以题目生成器不用改。侧面的（鱼、蜗牛、鸭子、乌龟、汽车、狗狗、公交车）都朝左，翻转后方向不一样。 */
 (()=>{
   const O='#4B3326',L=`stroke="${O}" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"`,LN=`fill="none" stroke="${O}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"`;
@@ -276,6 +171,13 @@ const ART=(()=>{
     <path ${L} d="M48 18 Q60 14 72 18 L60 26 Z" fill="#6B4A36"/><path ${L} d="M100 52 Q104 66 98 78 L92 64 Z" fill="#6B4A36"/><path ${L} d="M20 52 Q16 66 22 78 L28 64 Z" fill="#6B4A36"/>`);
   A['🎈']=sv(`<path d="M60 88 Q52 100 62 116" ${LN} stroke-width="2.4"/><path ${L} d="M54 86 H66 L60 94 Z" fill="#D9573B"/><ellipse ${L} cx="60" cy="46" rx="34" ry="40" fill="#D9573B"/><ellipse cx="46" cy="30" rx="6" ry="11" fill="#FBF3E4" opacity=".5"/>`);
   A['❤️']=sv(`<path ${L} d="M60 104 C24 80 8 60 8 40 C8 22 22 10 38 10 C50 10 56 18 60 26 C64 18 70 10 82 10 C98 10 112 22 112 40 C112 60 96 80 60 104Z" fill="#D9573B"/><ellipse cx="34" cy="36" rx="6" ry="10" fill="#FBF3E4" opacity=".5"/>`);
+  /* ---------- 8 大能力专属绘本图标（课程表、成长报告、练习共用） ---------- */
+  A['🔍']=sv(`<path d="M72 72 L102 102" stroke="${O}" stroke-width="14" stroke-linecap="round"/><path d="M72 72 L102 102" stroke="#9C6B44" stroke-width="8" stroke-linecap="round"/><circle ${L} cx="48" cy="48" r="32" fill="#CFE0EA"/><circle cx="48" cy="48" r="24" fill="#FBF3E4" opacity=".55"/><path d="M32 36 Q38 28 48 28" ${LN} stroke="#FBF3E4" stroke-width="4.5"/>`);
+  A['🧺']=sv(`<path d="M30 44 Q60 10 90 44" ${LN} stroke-width="5"/><path ${L} d="M14 44 H106 L94 98 Q60 108 26 98 Z" fill="#E3A93B"/><path d="M20 62 H100 M24 80 H96" ${LN} stroke="#B9813A" stroke-width="2.6"/><path d="M44 46 L48 100 M76 46 L72 100" ${LN} stroke="#B9813A" stroke-width="2.6"/><rect ${L} x="10" y="38" width="100" height="12" rx="6" fill="#C98E3A"/>`);
+  A['📏']=sv(`<g transform="rotate(-24 60 60)"><rect ${L} x="10" y="42" width="100" height="36" rx="6" fill="#EBB43A"/><path d="M26 42 V56 M42 42 V52 M58 42 V58 M74 42 V52 M90 42 V56" ${LN} stroke-width="2.6"/></g>`);
+  A['🔁']=sv(`<path d="M24 54 A36 36 0 0 1 92 40" fill="none" stroke="${O}" stroke-width="13" stroke-linecap="round"/><path d="M24 54 A36 36 0 0 1 92 40" fill="none" stroke="#8FAE83" stroke-width="7.5" stroke-linecap="round"/><path ${L} d="M98 22 L98 46 L76 42 Z" fill="#8FAE83"/><path d="M96 66 A36 36 0 0 1 28 80" fill="none" stroke="${O}" stroke-width="13" stroke-linecap="round"/><path d="M96 66 A36 36 0 0 1 28 80" fill="none" stroke="#D9573B" stroke-width="7.5" stroke-linecap="round"/><path ${L} d="M22 98 L22 74 L44 78 Z" fill="#D9573B"/>`);
+  A['🧩']=sv(`<path ${L} d="M22 24 H48 Q48 12 58 12 Q68 12 68 24 H94 V50 Q106 50 106 60 Q106 70 94 70 V96 H22 V70 Q34 70 34 60 Q34 50 22 50 Z" fill="#7FA6C2"/><circle cx="58" cy="58" r="8" fill="#FBF3E4" opacity=".6"/>`);
+  A['🧠']=sv(`<path ${L} d="M58 22 C36 22 22 36 24 54 C18 62 20 76 30 82 C36 92 50 92 58 86 Z" fill="#F2B7A6"/><path ${L} d="M62 22 C84 22 98 36 96 54 C102 62 100 76 90 82 C84 92 70 92 62 86 Z" fill="#E58A9A"/><path d="M36 48 Q46 42 50 52 M40 68 Q48 64 52 72 M84 48 Q74 42 70 52 M80 68 Q72 64 68 72" ${LN} stroke-width="2.4"/>`);
   window.__ART30=A;
   Object.assign(ART,A);
 })();
@@ -304,7 +206,8 @@ const SZU=p=>`calc(var(--u,11px)*${(p/8.5).toFixed(2)})`;
 function plate(e,k){const fs=k<=2?'calc(var(--u,11px)*6.4)':k<=4?'calc(var(--u,11px)*5)':'calc(var(--u,11px)*4)';return `<div class="plate" style="font-size:${fs}">${E(e).repeat(k)}</div>`}   // 版本 30：盘子里的东西也是手绘图
 function scene(pos){
   const p={on:'left:63%;top:50%',under:'left:63%;top:90%',beside:'left:17%;top:90%'}[pos];
-  return `<div class="scene"><div class="top"></div><div class="leg" style="left:38%"></div><div class="leg" style="left:84%"></div><div class="floor"></div><span class="pet" style="${p}">${E('🐱')}</span></div>`;
+  const tableSVG=`<svg viewBox="0 0 120 120" preserveAspectRatio="none" aria-hidden="true" style="position:absolute;inset:0;width:100%;height:100%"><line x1="4" y1="108" x2="116" y2="108" stroke="#D8BE98" stroke-width="4" stroke-linecap="round"/><rect x="44" y="68" width="8" height="40" rx="2" fill="#9C6B44" stroke="#4B3326" stroke-width="2.4"/><rect x="100" y="68" width="8" height="40" rx="2" fill="#9C6B44" stroke="#4B3326" stroke-width="2.4"/><rect x="42" y="58" width="70" height="12" rx="4" fill="#B97A4E" stroke="#4B3326" stroke-width="2.6"/></svg>`;
+  return `<div class="scene">${tableSVG}<span class="pet" style="${p}">${E('🐱')}</span></div>`;
 }
 const item=it=>it.t==='c'?dot(it.v):E(it.v);
 const row=(arr)=>`<div class="row-items">${arr.join('')}</div>`;

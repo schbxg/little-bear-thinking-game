@@ -120,7 +120,7 @@ function checkVoiceSupport(){
   const inApp=/MicroMessenger|QQ\/|Weibo|DingTalk|AlipayClient/i.test(navigator.userAgent);
   let msg='';
   if(!('speechSynthesis' in window))msg=inApp?'现在是在微信等 App 里打开的，这里不能读题。请点右上角「…」，选「在浏览器打开」。':'这个浏览器不支持读题。iPhone/iPad 请用 Safari，安卓手机请用 Chrome。';
-  else if(PACK&&PACK.buf&&PACK.id===S.voicePack)msg='';   // 版本 24：小熊的语音包能用，就不提示设备没有中文语音
+  else if(PACK&&PACK.idxReady&&PACK.id===S.voicePack)msg='';   // 版本 24：小熊的语音包能用，就不提示设备没有中文语音
   else if(!voices.length)msg=inApp?'在微信等 App 里打开时可能没有读题声音，建议点右上角「…」选「在浏览器打开」。':'这台设备没找到普通话语音，所以没有读题声音（音效正常）。安卓手机：设置里搜索「文字转语音」，把语言设为中文；iPhone：设置 → 辅助功能 → 朗读内容 → 声音，下载中文语音。';
   el.textContent=msg;el.hidden=!msg;
 }
@@ -137,8 +137,9 @@ function sayTTS(t){   // 系统朗读（小熊的声音用不了时兜底）
     if(busy)speechSynthesis.cancel();
     if(speechSynthesis.paused)speechSynthesis.resume();
     const go=(plain)=>{
+      const isEnSpeech=(typeof isEnUI==='function'&&isEnUI())||/^[A-Za-z0-9\s,.!?'"-]+$/.test(String(t||'').trim());
       const u=new SpeechSynthesisUtterance(t);curU=u;let started=false;
-      u.lang=(!plain&&zhVoice)?zhVoice.lang:'zh-CN';if(!plain&&zhVoice)u.voice=zhVoice;
+      u.lang=isEnSpeech?'en-US':((!plain&&zhVoice)?zhVoice.lang:'zh-CN');if(!isEnSpeech&&!plain&&zhVoice)u.voice=zhVoice;
       u.rate=S.rate;u.pitch=1.08;u.volume=1;
       u.onstart=()=>{started=true;speaking=true;speechUnlocked=true;lastSpeech=(plain?'默认声音':'所选声音')+'开口了';applyVol()};
       u.onend=()=>{if(curU===u){speaking=false;applyVol()}};
@@ -198,18 +199,93 @@ function noteMiss(t){try{const m=store.get('xxs-voice-miss',[]);const k=String(t
 // 版本 26：iPhone 上 Web Audio 解码小熊语音失败时，改用 <audio> 直接播放 MP3（iOS 一定支持，静音模式也能听到）
 const packEl=(()=>{try{const a=new Audio();a.setAttribute('playsinline','');a.preload='auto';return a}catch(e){return null}})();let packElUnlocked=false;
 function unlockPackEl(){if(!packEl||packElUnlocked||packPlaying)return;packElUnlocked=true;try{packEl.src=silentWav();const p=packEl.play();if(p&&p.catch)p.catch(()=>{if(!packPlaying)packElUnlocked=false})}catch(e){packElUnlocked=false}}
-function segURL(k){PACK.url=PACK.url||{};if(!PACK.url[k]){const [off,len]=PACK.idx[k];PACK.url[k]=URL.createObjectURL(new Blob([PACK.buf.slice(off,off+len)],{type:'audio/mpeg'}))}return PACK.url[k]}
+// 整包还没到时，按索引只取这一句的字节。服务器若忽略 Range 把整文件返回来，就顺手当整包留下。
+function pkSlice(pk,off,len){
+  if(pk.buf)return Promise.resolve(pk.buf.slice(off,off+len));
+  const hit=pk.parts&&pk.parts.get(off);if(hit)return hit;
+  // 整包正在下时，普通的 Range 会排在整包后面。这一句单独发，不必等十几兆下完。
+  const p=fetch(pk.file,{cache:'no-store',headers:{Range:'bytes='+off+'-'+(off+len-1)}}).then(r=>{
+    if(!r.ok)throw 0;
+    return r.arrayBuffer().then(buf=>{
+      if(r.status===200&&buf.byteLength===pk.size){pk.buf=buf;pk.parts=null;return buf.slice(off,off+len)}
+      if(r.status!==206||buf.byteLength!==len)throw 0;
+      return buf;
+    });
+  });
+  pk.parts=pk.parts||new Map();pk.parts.set(off,p);
+  p.then(()=>{},()=>{if(pk.parts)pk.parts.delete(off)});
+  return p;
+}
+function sliceURL(pk,k){
+  pk.url=pk.url||{};if(pk.url[k])return Promise.resolve(pk.url[k]);
+  const span=pk.idx[k];if(!span)return Promise.reject(0);
+  return pkSlice(pk,span[0],span[1]).then(ab=>{if(!pk.url[k])pk.url[k]=URL.createObjectURL(new Blob([ab],{type:'audio/mpeg'}));return pk.url[k]});
+}
+function packIsActive(pk){
+  const enUI=typeof isEnUI==='function'&&isEnUI();
+  return (pk===PACK&&pk.id===S.voicePack)||(pk===EN&&(echoOn()||S.enMode===true||enUI))||(pk===ES&&(S.enMode===true||enUI));
+}
+async function pullBin(pk){
+  if(!pk?.idxReady||!packIsActive(pk)||pk.offlineReady||pk.pulling)return;
+  clearTimeout(pk.retryTimer);
+  pk.pulling=true;
+  drawPackState();
+  try{
+    if(!pk.buf){
+      const response=await fetch(pk.file);
+      if(response.status!==200)throw new Error('下载未完成');
+      const buf=await response.arrayBuffer();
+      if(buf.byteLength!==pk.size)throw new Error('语音包大小不符');
+      pk.buf=buf;pk.parts=null;
+    }
+    // 首次打开时 Service Worker 可能还没接管，页面也能完成离线缓存。
+    const cache=await caches.open('xiaoxiong-voice');
+    await Promise.all([
+      cache.match(pk.file).then(hit=>hit||cache.put(pk.file,new Response(pk.buf,{headers:{'Content-Type':'application/octet-stream'}}))),
+      cache.match(pk.indexFile).then(hit=>hit||cache.put(pk.indexFile,new Response(JSON.stringify(pk.idx),{headers:{'Content-Type':'application/json'}}))),
+    ]);
+    pk.offlineReady=true;
+    pk.pullFailed=false;
+  }catch(e){
+    pk.pullFailed=true;
+    const delay=[5000,15000,30000][pk.retries++];
+    if(delay&&navigator.onLine!==false&&packIsActive(pk))pk.retryTimer=setTimeout(()=>pullBin(pk),delay);
+  }finally{
+    pk.pulling=false;
+    drawPackState();
+  }
+}
+// 索引到了就能读题。整包晚 1.5 秒再下，免得和第一句抢带宽；下完后离线也能播。
+function bindPack(pk,p){
+  pk.file='voice/'+p.file;
+  pk.indexFile='voice/'+p.index;
+  pk.size=Math.max(...Object.values(pk.idx).map(([off,len])=>off+len));
+  pk.idxReady=true;pk.loading=false;pk.retries=0;
+  pk.retryTimer=setTimeout(()=>pullBin(pk),1500);
+}
+function packStatus(pk){
+  if(!pk)return '未就绪';
+  if(pk.offlineReady)return '离线就绪';
+  if(pk.pulling)return '可按句联网播放，正在准备离线语音';
+  if(pk.pullFailed)return pk.buf?'已下载，离线缓存未完成':'可按句联网播放，整包下载未完成';
+  if(pk.idxReady)return '可按句联网播放，等待下载整包';
+  return pk.failed?'索引加载失败':pk.loading?'正在加载索引':'未就绪';
+}
 function playPackEl(segs,my,t){
   if(!packEl){packPlaying=false;speaking=false;sayTTS(t);return}
   let i=0;
+  const fail=e=>{if(my!==packTok)return;packEl.onended=packEl.onerror=null;PACK.err2=String((e&&(e.name||e.message))||e);packPlaying=false;speaking=false;applyVol();sayTTS(t)};
   const next=()=>{
     if(my!==packTok)return;
     if(i>=segs.length){packPlaying=false;speaking=false;PACK.okN=(PACK.okN||0)+1;applyVol();fireSpeechEnd();return}
-    const x=segs[i++];packEl.onended=()=>{if(my===packTok)setTimeout(next,x.pause*1000)};
-    packEl.onerror=()=>fail(new Error('音频播放出错'));
-    try{packEl.src=segURL(x.seg);const p=packEl.play();if(p&&p.catch)p.catch(fail)}catch(e){fail(e)}
+    const x=segs[i++];
+    sliceURL(PACK,x.seg).then(url=>{
+      if(my!==packTok)return;
+      packEl.onended=()=>{if(my===packTok)setTimeout(next,x.pause*1000)};
+      packEl.onerror=()=>fail(new Error('音频播放出错'));
+      try{packEl.src=url;const p=packEl.play();if(p&&p.catch)p.catch(fail)}catch(e){fail(e)}
+    }).catch(fail);
   };
-  const fail=e=>{if(my!==packTok)return;packEl.onended=packEl.onerror=null;PACK.err2=String((e&&(e.name||e.message))||e);packPlaying=false;speaking=false;applyVol();sayTTS(t)};
   next();
 }
 function stopPack(){packTok++;packSrcs.forEach(s=>{try{s.onended=null;s.stop()}catch(e){}});packSrcs=[];if(packEl){try{packEl.onended=packEl.onerror=null;packEl.pause()}catch(e){}}if(packPlaying){packPlaying=false;speaking=false;applyVol();fireSpeechEnd()}}
@@ -224,7 +300,7 @@ function trimInfo(b,lead){
 }
 function packBuf(k){
   if(PACK.dec[k])return Promise.resolve(PACK.dec[k]);
-  const [off,len]=PACK.idx[k];return decodeAB(PACK.buf.slice(off,off+len)).then(b=>PACK.dec[k]=trimInfo(b));
+  const [off,len]=PACK.idx[k];return pkSlice(PACK,off,len).then(ab=>decodeAB(ab.slice(0))).then(b=>PACK.dec[k]=trimInfo(b));
 }
 // 版本 28：整句优先。语音包里的 key 是去掉标点的句子或片段；从左到右找能覆盖整句的最长的几块（最好就是整句一块），拼接只用来兜底
 function packCover(segs){
@@ -236,7 +312,7 @@ function packCover(segs){
   return best[0];
 }
 function playPack(t){
-  if(!PACK||!PACK.buf||PACK.id!==S.voicePack||!ac||S.mute||!S.voice)return false;   // 家长选了系统声音时不用语音包
+  if(!PACK||!PACK.idxReady||PACK.id!==S.voicePack||!ac||S.mute||!S.voice)return false;   // 家长选了系统声音时不用语音包
   const raw=packSegs(t);if(!raw.length)return false;
   const segs=packCover(raw);if(!segs){noteMiss(t);return false}
   try{speechSynthesis.cancel()}catch(e){}
@@ -249,7 +325,7 @@ function playPack(t){
     let at=ac.currentTime+.03;
     bufs.forEach((x,i)=>{const src=ac.createBufferSource(),g=ac.createGain();src.buffer=x.b;g.gain.value=1.4;src.connect(g);g.connect(voiceOut);src.start(at,x.off,x.dur);packSrcs.push(src);at+=x.dur+segs[i].pause;
       if(i===bufs.length-1)src.onended=()=>{if(my!==packTok)return;packSrcs=[];packPlaying=false;speaking=false;PACK.okN=(PACK.okN||0)+1;applyVol();fireSpeechEnd()}});
-  }).catch(e=>{if(my!==packTok)return;PACK.bad=(PACK.bad||0)+1;PACK.err=String((e&&(e.name||e.message))||e);PACK.mode='el';playPackEl(segs,my,t)});   // 解码失败：这一句改用 <audio> 播，以后也都用 <audio>
+  }).catch(e=>{if(my!==packTok)return;PACK.err=String((e&&(e.name||e.message))||e);if(e===0||(e&&e.name==='TypeError')){packPlaying=false;speaking=false;applyVol();sayTTS(t);return}PACK.bad=(PACK.bad||0)+1;PACK.mode='el';playPackEl(segs,my,t)});   // 解码失败：这一句改用 <audio> 播，以后也都用 <audio>。句子还没取到就改用系统声音，不把以后都锁死在 <audio>
   return true;
 }
 function packLabel(p){return '小熊 · '+p.name}
@@ -263,15 +339,22 @@ async function loadPackList(){
 }
 async function loadPack(id){
   const p=PACKS&&PACKS.find(x=>x.id===id);if(!p){PACK=null;return false}
-  if(PACK&&PACK.id===id&&PACK.buf)return true;
-  const want=id;PACK={id,idx:{},dec:{},buf:null,loading:true};drawPackState();
+  if(PACK&&PACK.id===id&&(PACK.idxReady||PACK.loading)){if(PACK.idxReady&&!PACK.offlineReady)pullBin(PACK);return !!PACK.idxReady}
+  const want=id;PACK={id,idx:{},dec:{},buf:null,loading:true,file:'voice/'+p.file};drawPackState();
   try{
-    const [ix,bin]=await Promise.all([fetch('voice/'+p.index).then(r=>{if(!r.ok)throw 0;return r.json()}),fetch('voice/'+p.file).then(r=>{if(!r.ok)throw 0;return r.arrayBuffer()})]);
+    const ix=await fetch('voice/'+p.index).then(r=>{if(!r.ok)throw 0;return r.json()});
     if(!PACK||PACK.id!==want)return false;
-    PACK.idx=ix;PACK.buf=bin;PACK.loading=false;drawPackState();checkVoiceSupport();return true;
+    PACK.idx=ix;bindPack(PACK,p);drawPackState();checkVoiceSupport();return true;
   }catch(e){if(PACK&&PACK.id===want){PACK.loading=false;PACK.failed=true}drawPackState();return false}
 }
-function drawPackState(){const el=$('#voiceTip');if(!el||$('#panelWrap').hidden)return;fillVoiceTip()}
+function drawPackState(){if($('#panelWrap').hidden)return;fillVoiceTip();drawDiag()}
+addEventListener('online',()=>{
+  if(!PACKS){loadPackList();return}
+  if(S.voicePack&&!PACK?.idxReady)loadPack(S.voicePack);
+  if(!EN?.idxReady)loadEcho();
+  if(!ES?.idxReady)loadEs();
+  for(const pk of [PACK,EN,ES])if(pk?.idxReady){pk.retries=0;pullBin(pk)}
+});
 /* ---------- 版本 32（ENG-094，13 第 8 节 7.10）：英文回声 ----------
    做对后小熊先说中文词，停 0.5 秒，再说英文词（「红色！…Red!」）。英文声音 F1 Ana（edge-tts en-US-AnaNeural，-10%），
    单独放在一个小语音包 en1 里（packs.json 里 kind:'echo'，不出现在「读题的声音」里），不动 e2。
@@ -285,24 +368,26 @@ let EN=null;   // {idx,buf,dec,loading,failed}
 const echoOn=()=>S.echo!==false;
 const echoPackInfo=()=>EPACK;
 async function loadEcho(){
-  if(!echoOn()&&S.enMode!==true)return false;const p=echoPackInfo();if(!p)return false;
-  if(EN&&EN.id===p.id&&(EN.buf||EN.loading))return !!EN.buf;
-  EN={id:p.id,idx:{},dec:{},buf:null,loading:true};
+  const enUI=typeof isEnUI==='function'&&isEnUI();
+  if(!echoOn()&&S.enMode!==true&&!enUI)return false;const p=echoPackInfo();if(!p)return false;
+  if(EN&&EN.id===p.id&&(EN.idxReady||EN.loading)){if(EN.idxReady&&!EN.offlineReady)pullBin(EN);return !!EN.idxReady}
+  const want=p.id;EN={id:p.id,idx:{},dec:{},buf:null,loading:true,file:'voice/'+p.file};
   try{
-    const [ix,bin]=await Promise.all([fetch('voice/'+p.index).then(r=>{if(!r.ok)throw 0;return r.json()}),fetch('voice/'+p.file).then(r=>{if(!r.ok)throw 0;return r.arrayBuffer()})]);
-    EN.idx=ix;EN.buf=bin;EN.loading=false;drawPackState();return true;
-  }catch(e){EN.loading=false;EN.failed=true;drawPackState();return false}
+    const ix=await fetch('voice/'+p.index).then(r=>{if(!r.ok)throw 0;return r.json()});
+    if(!EN||EN.id!==want)return false;
+    EN.idx=ix;bindPack(EN,p);drawPackState();return true;
+  }catch(e){if(EN&&EN.id===want){EN.loading=false;EN.failed=true}drawPackState();return false}
 }
-const echoReady=()=>!!(EN&&EN.buf&&ac&&S.voice&&!S.mute&&(echoOn()||enTalk()));   // 版本 39：英文小客人局里，回声开关关着也说英文词；中文局仍要开关开着
+const echoReady=()=>!!(EN&&EN.idxReady&&ac&&S.voice&&!S.mute&&(echoOn()||enTalk()));   // 版本 39：英文小客人局里，回声开关关着也说英文词；中文局仍要开关开着
 function enBuf(pk,k,lead){
   const ck=lead==null?k:k+'\0'+lead;
   if(pk.dec[ck])return Promise.resolve(pk.dec[ck]);
-  const [off,len]=pk.idx[k];return decodeAB(pk.buf.slice(off,off+len)).then(b=>pk.dec[ck]=trimInfo(b,lead));
+  const [off,len]=pk.idx[k];return pkSlice(pk,off,len).then(ab=>decodeAB(ab.slice(0))).then(b=>pk.dec[ck]=trimInfo(b,lead));
 }
-function enURL(pk,k){pk.url=pk.url||{};if(!pk.url[k]){const [off,len]=pk.idx[k];pk.url[k]=URL.createObjectURL(new Blob([pk.buf.slice(off,off+len)],{type:'audio/mpeg'}))}return pk.url[k]}
+function enURL(pk,k){return sliceURL(pk,k)}
 // 中文词从哪里来：e2 有就用 e2（和点东西报名字是同一段声音），没有用 en1 里补的；家长选了设备自带的声音时用系统朗读
 function zhPart(w){
-  if(PACK&&PACK.buf&&PACK.id===S.voicePack&&PACK.idx[w.zh])return [PACK,w.zh];
+  if(PACK&&PACK.idxReady&&PACK.id===S.voicePack&&PACK.idx[w.zh])return [PACK,w.zh];
   if(EN.idx[w.zh]&&(S.voicePack||!voices.length))return [EN,w.zh];
   return null;
 }
@@ -328,7 +413,7 @@ function sayEcho(w,opt){
         let at=ac.currentTime+.03+lead;
         bufs.forEach((x,i)=>{const src=ac.createBufferSource(),g=ac.createGain();src.buffer=x.b;g.gain.value=1.4;src.connect(g);g.connect(voiceOut);src.start(at,x.off,x.dur);packSrcs.push(src);at+=x.dur+ECHO_GAP;
           if(i===bufs.length-1)src.onended=()=>{if(my!==packTok)return;packSrcs=[];packPlaying=false;speaking=false;applyVol();fireSpeechEnd()}});
-      }).catch(e=>{if(my!==packTok)return;EN.mode='el';EN.err=String((e&&(e.name||e.message))||e);echoEl(parts,my,lead)});   // 解码失败（老 iPhone）：改用 <audio> 播
+      }).catch(e=>{if(my!==packTok)return;if(e===0||(e&&e.name==='TypeError')){packPlaying=false;speaking=false;applyVol();fireSpeechEnd();return}EN.mode='el';EN.err=String((e&&(e.name||e.message))||e);echoEl(parts,my,lead)});   // 解码失败（老 iPhone）：改用 <audio> 播。这一句还没取到就不改播放方式
     };
     if(opt.afterSpeech){const t0=Date.now();const wq=()=>{if(fin)return;if(!speaking||Date.now()-t0>4000)setTimeout(go,ECHO_GAP*1000);else setTimeout(wq,80)};setTimeout(wq,60)}
     else go();
@@ -340,9 +425,13 @@ function echoEl(parts,my,lead){
   const next=()=>{
     if(my!==packTok)return;
     if(i>=parts.length){packPlaying=false;speaking=false;applyVol();fireSpeechEnd();return}
-    const [pk,k]=parts[i++];packEl.onended=()=>{if(my===packTok)setTimeout(next,ECHO_GAP*1000)};
-    packEl.onerror=()=>{if(my!==packTok)return;packEl.onended=packEl.onerror=null;packPlaying=false;speaking=false;applyVol();fireSpeechEnd()};
-    try{packEl.src=enURL(pk,k);const p=packEl.play();if(p&&p.catch)p.catch(packEl.onerror)}catch(e){packEl.onerror()}
+    const [pk,k]=parts[i++];
+    sliceURL(pk,k).then(url=>{
+      if(my!==packTok)return;
+      packEl.onended=()=>{if(my===packTok)setTimeout(next,ECHO_GAP*1000)};
+      packEl.onerror=()=>{if(my!==packTok)return;packEl.onended=packEl.onerror=null;packPlaying=false;speaking=false;applyVol();fireSpeechEnd()};
+      try{packEl.src=url;const p=packEl.play();if(p&&p.catch)p.catch(packEl.onerror)}catch(e){packEl.onerror()}
+    }).catch(()=>{if(my!==packTok)return;packPlaying=false;speaking=false;applyVol();fireSpeechEnd()});
   };
   setTimeout(next,lead*1000);
 }
@@ -364,8 +453,8 @@ const VERB_TXT={verb_open:'Open!',verb_wash:'Wash, wash!',verb_yummy:'Yummy, yum
 function sayVerbRaw(id){
   return new Promise(res=>{
     const txt=VERB_TXT[id];if(!txt||S.mute||!S.voice)return res(false);
-    const useEs=enTalk()&&ES&&ES.buf&&ES.idx&&ES.idx[id];
-    const pk=useEs?ES:(echoReady()&&EN&&EN.buf&&EN.idx&&EN.idx[id]?EN:null);
+    const useEs=enTalk()&&ES&&ES.idxReady&&ES.idx&&ES.idx[id];
+    const pk=useEs?ES:(echoReady()&&EN&&EN.idx&&EN.idx[id]?EN:null);
     if(!pk||!ac)return res(false);
     if(enTalk()||(SCREEN==='end'&&G&&G.en))window.__ensaid.push(id);
     stopPack();const my=packTok;packPlaying=true;speaking=true;applyVol();lastSpeech='高频动词 '+txt;
@@ -378,12 +467,12 @@ function sayVerbRaw(id){
       const src=ac.createBufferSource(),g=ac.createGain();src.buffer=x.b;g.gain.value=1.4;src.connect(g);g.connect(voiceOut);
       src.start(ac.currentTime+.03,x.off,x.dur);packSrcs.push(src);
       src.onended=()=>{if(my!==packTok)return;packSrcs=[];packPlaying=false;speaking=false;applyVol();fireSpeechEnd()};
-    }).catch(e=>{if(my!==packTok)return;pk.mode='el';pk.err=String((e&&(e.name||e.message))||e);echoEl([[pk,id]],my,0)});
+    }).catch(e=>{if(my!==packTok)return;if(e===0||(e&&e.name==='TypeError')){packPlaying=false;speaking=false;applyVol();fireSpeechEnd();return}pk.mode='el';pk.err=String((e&&(e.name||e.message))||e);echoEl([[pk,id]],my,0)});
   });
 }
 function playVerb(id,opt){
   opt=opt||{};const txt=VERB_TXT[id];if(!txt||S.mute||!S.voice)return false;
-  const ok=(enTalk()&&ES&&ES.buf&&ES.idx&&ES.idx[id])||(echoReady()&&EN&&EN.buf&&EN.idx&&EN.idx[id]);
+  const ok=(enTalk()&&ES&&ES.idxReady&&ES.idx&&ES.idx[id])||(echoReady()&&EN&&EN.idx&&EN.idx[id]);
   if(!ok)return false;
   if(opt.immediate){if(opt.bubble!==false)bearSay(txt,1800);sayVerbRaw(id);return true}
   if(ECHO.tok!==token)ECHO={tok:token,q:Promise.resolve(),busy:0,last:''};

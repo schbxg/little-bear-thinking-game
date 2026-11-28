@@ -199,10 +199,26 @@
       color: #A98D6E;
       margin-top: 4px;
     }
+    .lang-bar {
+      display: flex;
+      justify-content: flex-end;
+      width: 100%;
+    }
+    .lang-toggle {
+      background: #FFFDF8;
+      color: var(--ink);
+      border: 1.5px solid var(--border);
+      border-radius: 999px;
+      padding: 5px 12px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+    }
   </style>
 </head>
 <body>
   <div class="container">
+    <div class="lang-bar"><button type="button" class="lang-toggle" id="portalLangBtn">EN</button></div>
     <header>
       <svg class="bear-avatar" viewBox="0 0 120 120">
         <!-- 暖暖绘本手绘小熊头像 -->
@@ -224,27 +240,27 @@
         <ellipse cx="60" cy="68" rx="6.5" ry="4.5" fill="#4B3326"/>
         <path d="M60 72.5 v 4 m -5 0 c 2.5 3.5, 7.5 3.5, 10 0" stroke="#4B3326" stroke-width="3" stroke-linecap="round" fill="none"/>
       </svg>
-      <h1>小熊思维乐园</h1>
-      <p class="subtitle">版本发布与体验中心 · Portal</p>
+      <h1 id="pTitle">小熊思维乐园</h1>
+      <p class="subtitle" id="pSub">版本发布与体验中心 · Portal</p>
     </header>
 
     <div class="card-list">
       <!-- 卡片 1：正式版 -->
       <section class="portal-card">
-        <span class="card-tag tag-prod">推荐日常玩 · v68</span>
+        <span class="card-tag tag-prod" id="pTag">推荐日常玩 · v77</span>
         <div class="card-header">
           <span class="card-icon">🐻</span>
           <div>
-            <h2 class="card-title">正式版 · 小熊思维乐园</h2>
-            <p class="card-desc">适合孩子日常游玩，进度云端同步，稳定纯净</p>
+            <h2 class="card-title" id="pCardTitle">正式版 · 小熊思维乐园</h2>
+            <p class="card-desc" id="pCardDesc">适合孩子日常游玩，进度云端同步，稳定纯净</p>
           </div>
         </div>
-        <ul class="card-features">
+        <ul class="card-features" id="pFeatures">
           <li>✨ 8 个生活化绘本故事（含《小熊的家》寻物）全量支持童声双语互动与整局英文模式</li>
           <li>☁️ 云端保存与家庭同步，无任何测试控制栏干扰</li>
           <li>🎯 专为 2~3 岁儿童定制的零挫败操作与鼓励式反馈</li>
         </ul>
-        <a class="btn-action btn-prod" href="./xiaoxiong/">
+        <a class="btn-action btn-prod" id="pLaunch" href="./xiaoxiong/">
           👉 进入正式乐园
         </a>
       </section>
@@ -253,13 +269,61 @@
 
     <!-- 底部家长提示 -->
     <aside class="tips-box">
-      <div class="tips-title">💡 家长快捷安装小提示：</div>
-      <div>孩子的 iPad 建议在 Safari 打开【正式版】后，点击右上角分享图标，选择<b>「添加到主屏幕」</b>，桌面图标一按即进入全屏正式游戏！</div>
+      <div class="tips-title" id="pTipTitle">💡 家长快捷安装小提示：</div>
+      <div id="pTipBody">孩子的 iPad 建议在 Safari 打开【正式版】后，点击右上角分享图标，选择<b>「添加到主屏幕」</b>，桌面图标一按即进入全屏正式游戏！</div>
     </aside>
 
-    <footer>
+    <footer id="pFooter">
       小熊思维乐园 · Cloudflare Pages 静态与边缘加速托管
     </footer>
   </div>
+  <script>
+  (function(){
+    var q = (/[?&]lang=(en|zh)/i.exec(location.search)||[])[1];
+    var lang = q ? q.toLowerCase() : (!/^zh/i.test(navigator.language||'zh') ? 'en' : 'zh');
+    var btn = document.getElementById('portalLangBtn');
+    var zh = {
+      title: '小熊思维乐园', sub: '版本发布与体验中心 · Portal', tag: '推荐日常玩 · v77',
+      cardTitle: '正式版 · 小熊思维乐园', cardDesc: '适合孩子日常游玩，进度云端同步，稳定纯净',
+      f1: '✨ 8 个生活化绘本故事（含《小熊的家》寻物）全量支持童声双语互动与整局英文模式',
+      f2: '☁️ 云端保存与家庭同步，无任何测试控制栏干扰',
+      f3: '🎯 专为 2~3 岁儿童定制的零挫败操作与鼓励式反馈',
+      launch: '👉 进入正式乐园', href: './xiaoxiong/',
+      tipTitle: '💡 家长快捷安装小提示：',
+      tipBody: '孩子的 iPad 建议在 Safari 打开【正式版】后，点击右上角分享图标，选择<b>「添加到主屏幕」</b>，桌面图标一按即进入全屏正式游戏！',
+      footer: '小熊思维乐园 · Cloudflare Pages 静态与边缘加速托管', btn: 'EN'
+    };
+    var en = {
+      title: 'Little Bear Thinking Land', sub: 'Release & Playtest Portal', tag: 'Recommended · v77',
+      cardTitle: 'Little Bear Thinking Land', cardDesc: 'Bilingual preschool thinking games for ages 2-4, ad-free & offline-ready',
+      f1: '✨ 8 picture-book stories with full bilingual voiceovers and English immersion mode',
+      f2: '☁️ Optional cloud sync & parent voice recordings, zero ads or distractions',
+      f3: '🎯 Zero-frustration interactions designed for toddlers and preschoolers',
+      launch: '👉 Play Now', href: './xiaoxiong/?lang=en',
+      tipTitle: '💡 Install on iPad / Mobile:',
+      tipBody: 'Open the game in Safari/Chrome and choose <b>"Add to Home Screen"</b> to play full-screen offline like a native app!',
+      footer: 'Little Bear Thinking Land · Hosted on Cloudflare Pages', btn: '中文'
+    };
+    function render(){
+      var d = lang === 'en' ? en : zh;
+      document.documentElement.lang = lang === 'en' ? 'en' : 'zh-CN';
+      document.title = d.title + ' · Portal';
+      document.getElementById('pTitle').textContent = d.title;
+      document.getElementById('pSub').textContent = d.sub;
+      document.getElementById('pTag').textContent = d.tag;
+      document.getElementById('pCardTitle').textContent = d.cardTitle;
+      document.getElementById('pCardDesc').textContent = d.cardDesc;
+      var lis = document.querySelectorAll('#pFeatures li');
+      lis[0].textContent = d.f1; lis[1].textContent = d.f2; lis[2].textContent = d.f3;
+      var l = document.getElementById('pLaunch'); l.textContent = d.launch; l.href = d.href;
+      document.getElementById('pTipTitle').textContent = d.tipTitle;
+      document.getElementById('pTipBody').innerHTML = d.tipBody;
+      document.getElementById('pFooter').textContent = d.footer;
+      btn.textContent = d.btn;
+    }
+    btn.addEventListener('click', function(){ lang = lang === 'en' ? 'zh' : 'en'; render(); });
+    render();
+  })();
+  </script>
 </body>
 </html>

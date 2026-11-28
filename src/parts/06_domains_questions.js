@@ -43,9 +43,9 @@ const GEN={
   ()=>patternRound([0,1,2],4,rand([5,7]))
  ],
  spatial:[
-  ()=>{const sh=shuffle(SHAPES).slice(0,3),t=rand(sh);
+  ()=>{const sh=shuffle(SHAPES).slice(0,3),t=rand(sh),c=rand(COLORS).c;
     return{w:wS(t.k),cue:shapeSVG(t.k,0,true),ask:'哪个能放进去？',key:'hole',speech:`这是${t.n}的小洞，哪个能放进去呀？`,
-      opts:sh.map(s=>opt(shapeSVG(s.k,'#FF7A4D'),s===t,s.n))}},
+      opts:sh.map(s=>opt(shapeSVG(s.k,c),s===t,s.n))}},
   ()=>{const P=[{k:'on',n:'上面'},{k:'under',n:'下面'},{k:'beside',n:'旁边'}],t=rand(P);
     return{cue:E('🐱','calc(var(--u,11px)*11)'),ask:`小猫在桌子${t.n}`,key:'pos_'+t.k,speech:`哪一张图里，小猫在桌子${t.n}？`,
       opts:shuffle(P).map(p=>opt(scene(p.k),p===t,'小猫在桌子'+p.n))}},
@@ -224,14 +224,15 @@ const PHRASES=[
 const PHRASE_TOTAL=PHRASES.reduce((n,g)=>n+g.items.length,0);
 
 /* ================= 设置与进度 ================= */
-let S=Object.assign({voicePack:'e2',echo:true,diff:'auto',voice:true,rounds:6,sfx:70,music:false,rate:.9,voiceName:'',mute:false,lvSet:{},focus:[],kidName:'',dayLimit:12,extra:null},store.get('xxs-settings',{}));
+const defaultSettings=()=>({voicePack:'e2',echo:true,diff:'auto',voice:true,rounds:6,sfx:70,music:false,rate:.9,voiceName:'',mute:false,lvSet:{},focus:[],kidName:'',dayLimit:12,extra:null});
+let S=Object.assign(defaultSettings(),store.get('xxs-settings',{}));
 function blankP(){const p={};DOMAINS.forEach(d=>p[d.id]={lv:1,hist:{1:[],2:[],3:[]},mastered:[false,false,false],last:0,plays:0});return p}
 let P=Object.assign(blankP(),store.get('xxs-progress',{}));
 // 版本 19：「全局难度」并进课程表——旧的全局难度转成每种能力各自固定
 function migrateDiff(){if(S.diff&&S.diff!=='auto'){S.lvSet=S.lvSet||{};DOMAINS.forEach(d=>{if(!S.lvSet[d.id])S.lvSet[d.id]=+S.diff});S.diff='auto';store.set('xxs-settings',S);return true}return false}
 migrateDiff();
 const autoOf=id=>!(S.lvSet&&S.lvSet[id])&&S.diff==='auto';   // 这种能力是不是「自动」
-const saveS=q=>{store.set('xxs-settings',S);if(!q)markDirty()},saveP=q=>{store.set('xxs-progress',P);if(!q)markDirty()};
+const saveS=q=>{store.set('xxs-settings',S);if(!q){bumpSettings();markDirty()}},saveP=q=>{store.set('xxs-progress',P);if(!q)markDirty()};
 const stars=id=>P[id].mastered.filter(Boolean).length;
 function levelFor(id){
   if(S.lvSet&&S.lvSet[id])return S.lvSet[id];

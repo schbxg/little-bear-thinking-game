@@ -20,20 +20,59 @@ function playPop() {
     setTimeout(() => t.classList.remove('bh-container-hint'), 1100);
   }
 
-  // 点拖合一交互引擎：支持灵敏 Tap（< 35px）防手抖；长距离拖拽（>= 35px）须落入或朝向正确目标容器才收纳，双容器站拖向错误容器时温和弹回并高亮正确容器
+  function bhSceneScale(el) {
+    const matrix = el.ownerSVGElement?.getScreenCTM();
+    const scale = matrix && Math.hypot(matrix.a, matrix.b);
+    return scale ? 1 / scale : 1;
+  }
+
+  const bhDropDistance = (x, y, r) =>
+    Math.hypot(Math.max(r.left - x, 0, x - r.right), Math.max(r.top - y, 0, y - r.bottom));
+
+  // 点拖合一交互引擎：支持灵敏 Tap（< 35px）防手抖；长距离拖拽（>= 35px）支持悬停暖黄高亮＋200ms 停留自动落位（与全游 dragPicker 对齐）
   function bindItemInteractive(el, targetSelector, onFound, box) {
-    let sx = 0, sy = 0, dsx = 0, dsy = 0, stageScale = 1, isDragging = false, handledTime = 0, rejectedAt = 0, active = false;
+    let sx = 0, sy = 0, dsx = 0, dsy = 0, stageScale = 1, isDragging = false, handledTime = 0, rejectedAt = 0, active = false, activePid = null;
+    let dwellTimer = 0, dwellEl = null, dwellX = 0, dwellY = 0;
+
+    const root = box || document;
+    const ownSel = el.dataset.container || targetSelector;
+    const isMulti = !!(el.dataset.container && targetSelector && targetSelector.includes(','));
+
+    const clearOver = () => {
+      clearTimeout(dwellTimer);
+      dwellTimer = 0;
+      dwellEl = null;
+      root.querySelectorAll('.bh-container-over').forEach(t => t.classList.remove('bh-container-over'));
+    };
+
+    const hitOwnContainer = (cx, cy) => {
+      if (el.dataset.target === 'false' || !ownSel) return null;
+      const targets = [...root.querySelectorAll(ownSel)];
+      if (!targets.length) return null;
+      const distTo = t => bhDropDistance(cx, cy, t.getBoundingClientRect());
+      let best = null, bd = 1e9;
+      targets.forEach(t => { const d = distTo(t); if (d < bd) { bd = d; best = t; } });
+      if (isMulti) {
+        const wrongTargets = [...root.querySelectorAll(targetSelector)].filter(t => !t.matches(ownSel));
+        const wrongDist = wrongTargets.length ? Math.min(...wrongTargets.map(distTo)) : 1e9;
+        if (wrongDist <= 30 && wrongDist < bd) return null;
+        return bd <= 45 ? best : null;
+      }
+      return bd <= 55 ? best : null;
+    };
 
     const triggerFound = () => {
       const now = Date.now();
       if (now - handledTime < 280) return;
       handledTime = now;
+      clearOver();
       el.classList.remove('bh-pressing', 'bh-dragging');
       onFound();
     };
 
     const bounceBack = (hintSel) => {
       rejectedAt = Date.now();
+      clearOver();
       el._bhTx = 0; el._bhTy = 0;
       el.style.transition = 'translate 0.3s cubic-bezier(0.2, 0.8, 0.3, 1)';
       el.style.translate = '0px 0px';
@@ -52,12 +91,12 @@ function playPop() {
       sy = e.clientY || (e.touches && e.touches[0] ? e.touches[0].clientY : 0);
       dsx = sx; dsy = sy;
       active = true;
+      activePid = e.pointerId;
       isDragging = false;
       el._bhTx = 0; el._bhTy = 0;
-      const stage = document.getElementById('bh-scene-stage');
-      const sRect = stage ? stage.getBoundingClientRect() : null;
-      stageScale = sRect && sRect.width > 0 ? (800 / sRect.width) : 1;
+      stageScale = bhSceneScale(el);
       if (el.parentNode && el.parentNode.lastElementChild !== el) el.parentNode.appendChild(el);
+      el.classList.remove('wobble', 'hint-glow');
       el.classList.add('bh-pressing');
       try { el.setPointerCapture(e.pointerId); } catch (_) {}
     });
@@ -81,12 +120,31 @@ function playPop() {
         const ty = (cy - dsy) * stageScale;
         el._bhTx = tx; el._bhTy = ty;
         el.style.translate = `${tx}px ${ty}px`;
+
+        // 靠近目标容器时实时暖黄高亮 + 200ms 停留自动落位
+        const overEl = hitOwnContainer(cx, cy);
+        root.querySelectorAll('.bh-container-over').forEach(t => { if (t !== overEl) t.classList.remove('bh-container-over'); });
+        if (overEl) overEl.classList.add('bh-container-over');
+        if (!(overEl && overEl === dwellEl && Math.hypot(cx - dwellX, cy - dwellY) <= 8)) {
+          clearTimeout(dwellTimer);
+          dwellEl = overEl;
+          dwellX = cx; dwellY = cy;
+          if (overEl) {
+            dwellTimer = setTimeout(() => {
+              if (!active || !isDragging || dwellEl !== overEl || !overEl.isConnected) return;
+              active = false;
+              try { if (activePid != null) el.releasePointerCapture(activePid); } catch (_) {}
+              triggerFound();
+            }, 200);
+          }
+        }
       }
     });
 
     const finishPointer = (e) => {
       if (!active) return;
       active = false;
+      clearOver();
       el.classList.remove('bh-pressing', 'bh-dragging');
       try { el.releasePointerCapture(e.pointerId); } catch (_) {}
       if (e.type === 'pointercancel') { bounceBack(); return; }
@@ -109,39 +167,30 @@ function playPop() {
       }
 
       // 2. 长距离拖拽（>= 35px）松手吸附与双容器归类判定（ENG-118 / ENG-142）
-      const ownSel = el.dataset.container || targetSelector;
-      const isMulti = !!(el.dataset.container && targetSelector && targetSelector.includes(','));
+      const targets = ownSel ? [...root.querySelectorAll(ownSel)] : [];
       let accept = false;
       let droppedWrong = false;
 
-      // 双容器站：若松手落在另一个错误容器上，直接拒绝并轻跳高亮正确容器
-      if (isMulti && box) {
-        const wrongEls = [...box.querySelectorAll(targetSelector)].filter(t => !t.matches(ownSel));
-        for (const wEl of wrongEls) {
-          const wRect = wEl.getBoundingClientRect();
-          if (cx >= wRect.left - 30 && cx <= wRect.right + 30 && cy >= wRect.top - 30 && cy <= wRect.bottom + 30) {
-            droppedWrong = true;
-            break;
-          }
-        }
+      // 两个容器的吸附范围相交时，以实际边界的距离判断，等距时接受正确目标。
+      if (isMulti) {
+        const distance = t => bhDropDistance(cx, cy, t.getBoundingClientRect());
+        const wrongTargets = [...root.querySelectorAll(targetSelector)].filter(t => !t.matches(ownSel));
+        const ownDistance = Math.min(...targets.map(distance));
+        const wrongDistance = Math.min(...wrongTargets.map(distance));
+        droppedWrong = wrongDistance <= 30 && wrongDistance < ownDistance;
+        accept = !droppedWrong && ownDistance <= 55;
       }
 
-      if (!droppedWrong && ownSel) {
-        const targets = (box || document).querySelectorAll(ownSel);
-        targets.forEach(targetEl => {
-          if (accept) return;
+      if (!droppedWrong && !accept) {
+        accept = targets.some(targetEl => {
           const tRect = targetEl.getBoundingClientRect();
-          const pad = isMulti ? 55 : 85;
-          const inTarget = (cx >= tRect.left - pad && cx <= tRect.right + pad &&
-                            cy >= tRect.top - pad && cy <= tRect.bottom + pad);
-          if (inTarget) { accept = true; return; }
+          if (!isMulti && cx >= tRect.left - 85 && cx <= tRect.right + 85 &&
+              cy >= tRect.top - 85 && cy <= tRect.bottom + 85) return true;
           const tx = tRect.left + tRect.width / 2, ty = tRect.top + tRect.height / 2;
           const vx = tx - sx, vy = ty - sy, vLen = Math.hypot(vx, vy);
-          if (dist >= 60 && vLen > 10) {
-            const cos = (dx * vx + dy * vy) / (dist * vLen);
-            const startDist = vLen, endDist = Math.hypot(tx - cx, ty - cy);
-            if (cos > (isMulti ? 0.65 : 0.45) && endDist < startDist - 25) accept = true;
-          }
+          if (dist < 60 || vLen <= 10) return false;
+          const cos = (dx * vx + dy * vy) / (dist * vLen);
+          return cos > (isMulti ? 0.65 : 0.45) && Math.hypot(tx - cx, ty - cy) < vLen - 25;
         });
       }
 
@@ -149,6 +198,7 @@ function playPop() {
         triggerFound();
       } else {
         bounceBack(droppedWrong ? ownSel : '');
+        if (droppedWrong) G.miss++;   // 放进另一个筐算没一次做对。没对准只弹回，不算错
       }
     };
 
@@ -172,10 +222,54 @@ function playPop() {
     scarf: 'scarf', boots: 'boots', bottle: 'bottle'
   };
 
+  // 小熊的家：提示图、场景寻物和穿戴完成共用衣物图案。
+  const BH_COAT = `
+    <path d="M36 16 L96 16 L126 52 L106 72 L96 58 L96 126 L36 126 L36 58 L26 72 L6 52 Z" fill="#7FA6C2" stroke="#4B3326" stroke-width="4" stroke-linejoin="round"/>
+    <path d="M48 16 Q66 32 84 16" fill="#FBF3E4" stroke="#4B3326" stroke-width="3.2" stroke-linejoin="round"/>
+    <line x1="66" y1="26" x2="66" y2="126" stroke="#4B3326" stroke-width="3.2"/>
+    <circle cx="78" cy="54" r="5" fill="#E3A93B" stroke="#4B3326" stroke-width="2.2"/>
+    <circle cx="78" cy="80" r="5" fill="#E3A93B" stroke="#4B3326" stroke-width="2.2"/>
+    <circle cx="78" cy="106" r="5" fill="#E3A93B" stroke="#4B3326" stroke-width="2.2"/>
+    <rect x="43" y="88" width="16" height="18" rx="4" fill="#6D94B0" stroke="#4B3326" stroke-width="2.2"/>
+    <rect x="73" y="88" width="16" height="18" rx="4" fill="#6D94B0" stroke="#4B3326" stroke-width="2.2"/>`;
+  const BH_SOCK = `
+    <path d="M18 12 L46 12 L46 58 L68 68 Q76 74 68 86 Q60 92 44 84 L18 70 Z" fill="#E3A93B" stroke="#4B3326" stroke-width="3.8" stroke-linejoin="round"/>
+    <line x1="19" y1="26" x2="45" y2="26" stroke="#D9573B" stroke-width="6"/>
+    <line x1="19" y1="38" x2="45" y2="38" stroke="#FBF3E4" stroke-width="5"/>`;
+  const BH_SCARF = `
+    <path d="M18 28 Q52 10 86 28 Q94 40 82 46 Q52 28 22 46 Q12 40 18 28 Z" fill="#D9573B" stroke="#4B3326" stroke-width="3.8" stroke-linejoin="round"/>
+    <path d="M56 40 L52 114 L80 114 L84 38 Z" fill="#C4482F" stroke="#4B3326" stroke-width="3.4" stroke-linejoin="round"/>
+    <rect x="54" y="64" width="27" height="11" fill="#E3A93B"/>
+    <rect x="53" y="90" width="27" height="11" fill="#E3A93B"/>
+    <path d="M24 42 Q28 84 22 130 L52 130 Q58 84 52 40 Z" fill="#D9573B" stroke="#4B3326" stroke-width="3.8" stroke-linejoin="round"/>
+    <path d="M25 66 L53 64 L54 78 L24 80 Z" fill="#E3A93B"/>
+    <path d="M23 98 L53 96 L52 110 L22 112 Z" fill="#E3A93B"/>`;
+  const BH_BOOT = `
+    <path d="M10 15 L40 15 L40 54 L68 54 Q79 54 79 68 L8 68 Q2 68 2 58 L10 15 Z" fill="#D9573B" stroke="#4B3326" stroke-width="3.8" stroke-linejoin="round"/>
+    <rect x="8" y="10" width="34" height="7" rx="3" fill="#E3A93B" stroke="#4B3326" stroke-width="2.4"/>
+    <rect x="2" y="68" width="77" height="11" rx="4" fill="#E3A93B" stroke="#4B3326" stroke-width="2.8"/>`;
+  const BH_BOTTLE = `
+    <rect x="10" y="28" width="52" height="76" rx="16" fill="#F2C14E" stroke="#4B3326" stroke-width="3.8"/>
+    <rect x="18" y="12" width="36" height="18" rx="6" fill="#D9573B" stroke="#4B3326" stroke-width="3.2"/>
+    <circle cx="36" cy="21" r="3.5" fill="#FBF3E4"/>
+    <path d="M-4 42 Q36 90 76 42" stroke="#E85D3B" stroke-width="4" fill="none"/>
+    <circle cx="36" cy="66" r="7.5" fill="#D9573B"/>`;
+
+  const BH_SOCKS = `${BH_SOCK}<g transform="translate(48 8)">${BH_SOCK}</g>`;
+  const BH_BOOTS = `${BH_BOOT}<g transform="translate(46 -8)">${BH_BOOT}</g>`;
+  const BH_WORN_COAT = `<g transform="translate(13.8 90) scale(.7 .38)">${BH_COAT}</g>`;
+  const BH_WORN_SCARF = `<g transform="translate(20 83) scale(.77 .38)">${BH_SCARF}</g>`;
+  const BH_WORN_BOOTS = `
+    <g transform="translate(55 122) scale(-.34 .32)">${BH_BOOT}</g>
+    <g transform="translate(65 122) scale(.34 .32)">${BH_BOOT}</g>`;
+  const BH_BARE_FEET = `
+    <ellipse cx="42" cy="138" rx="12" ry="7.5" fill="#B9784A" stroke="#4B3326" stroke-width="2.4"/>
+    <ellipse cx="78" cy="138" rx="12" ry="7.5" fill="#B9784A" stroke="#4B3326" stroke-width="2.4"/>`;
+
   // 版本 66（ENG-140）：顶部进度槽迷你手绘 SVG 缩略图（零系统 Emoji，暖暖绘本深棕描边）
   const BH_MINI_SVG = {
-    coat: `<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M16 10 L32 10 L40 20 L35 25 L33 21 L33 38 L15 38 L15 21 L13 25 L8 20 Z" fill="#7FA6C2" stroke="#4B3326" stroke-width="2.6" stroke-linejoin="round"/><line x1="24" y1="12" x2="24" y2="38" stroke="#4B3326" stroke-width="2.2"/><circle cx="28" cy="20" r="2" fill="#E3A93B"/><circle cx="28" cy="28" r="2" fill="#E3A93B"/></svg>`,
-    socks: `<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M15 9 L25 9 L25 26 L33 30 Q36 33 33 37 Q30 39 24 36 L15 31 Z" fill="#E3A93B" stroke="#4B3326" stroke-width="2.6" stroke-linejoin="round"/><line x1="15" y1="15" x2="25" y2="15" stroke="#D9573B" stroke-width="3"/><line x1="15" y1="21" x2="25" y2="21" stroke="#FBF3E4" stroke-width="2.5"/></svg>`,
+    coat: qSv('0 10 132 122', BH_COAT),
+    socks: qSv('10 6 113 98', BH_SOCKS),
     banana: `<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M10 32 Q24 12 39 24 Q26 28 10 32 Z" fill="#F2C14E" stroke="#4B3326" stroke-width="2.6" stroke-linejoin="round"/><path d="M10 32 L7 34" stroke="#8FAE83" stroke-width="3" stroke-linecap="round"/></svg>`,
     straw: `<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 14 C31 8 40 14 36 25 C32 35 24 40 24 40 C24 40 16 35 12 25 C8 14 17 8 24 14 Z" fill="#D9573B" stroke="#4B3326" stroke-width="2.6" stroke-linejoin="round"/><path d="M18 12 L24 15 L30 12 L24 8 Z" fill="#8FAE83" stroke="#4B3326" stroke-width="2"/><circle cx="20" cy="23" r="1.4" fill="#F2C14E"/><circle cx="28" cy="22" r="1.4" fill="#F2C14E"/><circle cx="24" cy="30" r="1.4" fill="#F2C14E"/></svg>`,
     spoon: `<svg viewBox="0 0 48 48" aria-hidden="true"><ellipse cx="16" cy="22" rx="9" ry="6" fill="#CFE0EA" stroke="#4B3326" stroke-width="2.6"/><line x1="25" y1="22" x2="40" y2="26" stroke="#4B3326" stroke-width="4" stroke-linecap="round"/></svg>`,
@@ -188,9 +282,9 @@ function playPop() {
     book: `<svg viewBox="0 0 48 48" aria-hidden="true"><rect x="12" y="8" width="24" height="32" rx="4" fill="#F2C14E" stroke="#4B3326" stroke-width="2.6"/><rect x="12" y="8" width="6" height="32" rx="2" fill="#D9573B" stroke="#4B3326" stroke-width="2"/><circle cx="26" cy="23" r="6" fill="#B9784A" stroke="#4B3326" stroke-width="2"/></svg>`,
     block_tr: `<svg viewBox="0 0 48 48" aria-hidden="true"><polygon points="24,10 9,37 39,37" fill="#F2C14E" stroke="#4B3326" stroke-width="2.6" stroke-linejoin="round"/></svg>`,
     robot: `<svg viewBox="0 0 48 48" aria-hidden="true"><rect x="14" y="11" width="20" height="14" rx="4" fill="#7FA6C2" stroke="#4B3326" stroke-width="2.4"/><circle cx="20" cy="18" r="2" fill="#FFF9ED"/><circle cx="28" cy="18" r="2" fill="#FFF9ED"/><rect x="12" y="27" width="24" height="14" rx="4" fill="#CFE0EA" stroke="#4B3326" stroke-width="2.4"/></svg>`,
-    scarf: `<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M10 14 Q24 8 38 14 Q41 19 36 22 Q24 16 12 22 Z" fill="#D9573B" stroke="#4B3326" stroke-width="2.5" stroke-linejoin="round"/><path d="M14 20 L25 20 L24 40 L13 40 Z" fill="#D9573B" stroke="#4B3326" stroke-width="2.5" stroke-linejoin="round"/><rect x="14" y="27" width="10" height="4" fill="#E3A93B"/></svg>`,
-    boots: `<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M14 11 L26 11 L26 27 L37 27 Q41 27 41 34 L12 34 Q10 34 10 29 Z" fill="#D9573B" stroke="#4B3326" stroke-width="2.6" stroke-linejoin="round"/><rect x="11" y="34" width="30" height="4.5" rx="2" fill="#E3A93B" stroke="#4B3326" stroke-width="2"/></svg>`,
-    bottle: `<svg viewBox="0 0 48 48" aria-hidden="true"><rect x="14" y="16" width="20" height="24" rx="7" fill="#F2C14E" stroke="#4B3326" stroke-width="2.6"/><rect x="17" y="9" width="14" height="8" rx="3" fill="#D9573B" stroke="#4B3326" stroke-width="2.4"/><circle cx="24" cy="28" r="3.5" fill="#D9573B"/></svg>`
+    scarf: qSv('10 14 84 122', BH_SCARF),
+    boots: qSv('-2 -2 132 86', BH_BOOTS),
+    bottle: qSv('-8 8 88 100', BH_BOTTLE)
   };
 
   // 暖暖绘本极淡纸张质感底纹 defs（所有场景共用）
@@ -207,6 +301,7 @@ function playPop() {
     return (lv) => () => {
       const activeLv = lv || 1;
       const itemsToFind = config.getItems(activeLv);
+      const ask = typeof config.ask === 'function' ? config.ask(activeLv) : config.ask;
       let foundKeys = new Set();
       let hintTimer = null;
       let idleSeconds = 0;
@@ -214,9 +309,8 @@ function playPop() {
       return {
         mech: 'hidden-object',
         key: config.key,
-        ask: config.ask,
+        ask,
         speech: config.speech,
-        noRecord: true,
         noBurst: true,
         qNoDemo: true,
         mark: config.mark,
@@ -225,7 +319,7 @@ function playPop() {
           box.innerHTML = `
             <div class="bh-room-wrap" id="bh-stage-wrap">
               <!-- 顶部纯图形迷你手绘 SVG 提示槽（零文字、零系统 Emoji） -->
-              <div class="bh-target-card" aria-label="${config.ask}">
+              <div class="bh-target-card" aria-label="${ask}">
                 <div class="bh-target-slots" id="bh-slots">
                   ${itemsToFind.map(it => `
                     <div class="bh-target-item" id="slot-${it.id}" data-id="${it.id}" aria-label="${it.name}">
@@ -253,7 +347,7 @@ function playPop() {
 
           if (hintTimer) clearInterval(hintTimer);
           hintTimer = setInterval(() => {
-            if (!box.isConnected || SCREEN !== 'play') { clearInterval(hintTimer); return; }
+            if (!stage.isConnected || SCREEN !== 'play') { clearInterval(hintTimer); return; }
             idleSeconds++;
             if (idleSeconds === 5) {
               itemsToFind.forEach(it => {
@@ -310,18 +404,20 @@ function playPop() {
                 el.style.pointerEvents = 'none';
                 el.style.filter = 'drop-shadow(0 0 18px #E3A93B)';
                 const cSel = el.dataset.container || targetContainerSelector;
-                const targetEl = cSel ? box.querySelector(cSel) : null;
-                const sRect = stage ? stage.getBoundingClientRect() : null;
-                const scale = sRect && sRect.width > 0 ? (800 / sRect.width) : 1;
+                const arrival = el.dataset.arrival && box.querySelector(el.dataset.arrival);
+                const art = arrival && el.querySelector('.bh-flight-art');
+                const targetEl = arrival || (cSel && box.querySelector(cSel));
                 const curTx = el._bhTx || 0, curTy = el._bhTy || 0;
-                if (targetEl && sRect) {
-                  const eRect = el.getBoundingClientRect();
+                if (targetEl) {
+                  const scale = bhSceneScale(el);
+                  const eRect = (art || el).getBoundingClientRect();
                   const tRect = targetEl.getBoundingClientRect();
                   const fdx = (tRect.left + tRect.width / 2) - (eRect.left + eRect.width / 2);
                   const fdy = (tRect.top + tRect.height / 2) - (eRect.top + eRect.height / 2);
-                  el.style.transition = 'translate 0.32s cubic-bezier(0.2, 0.85, 0.35, 1), scale 0.32s ease, opacity 0.24s ease 0.1s';
+                  el.style.transition = `translate 0.32s cubic-bezier(0.2, 0.85, 0.35, 1), scale 0.32s ease, opacity 0.24s ease ${arrival ? '0.18s' : '0.1s'}`;
                   el.style.translate = `${curTx + fdx * scale}px ${curTy + fdy * scale}px`;
-                  el.style.scale = '0.45';
+                  if (art) art.classList.add('bh-flight-shrink');
+                  else el.style.scale = '0.45';
                   el.style.opacity = '0';
                 } else {
                   el.style.transition = 'scale 0.3s ease, opacity 0.24s ease 0.08s';
@@ -329,11 +425,12 @@ function playPop() {
                   el.style.opacity = '0';
                 }
 
+                const foundToken = token;
                 setTimeout(() => {
-                  if (config.onItemFound) {
+                  if (foundToken === token && config.onItemFound) {
                     config.onItemFound(box, itemId, el);
                   }
-                }, 240);
+                }, arrival ? 320 : 240);
 
                 const nm = el.dataset.name, w = BH_WORD[itemId] || '';
                 bell(1568, 0, 0.35, 0.08);
@@ -352,13 +449,14 @@ function playPop() {
                   if (typeof bear === 'function') bear('happy');
                   setTimeout(() => {
                     if (my !== token) return;
-                    if (api && api.done) api.done(box, true);
+                    if (api && api.done) api.done(box);
                   }, 650);
                 }
               } else {
                 el.classList.add('bh-soft-shake');
                 playPop();
                 setTimeout(() => el.classList.remove('bh-soft-shake'), 400);
+                G.miss++;   // 拖鞋这类不用的东西算没一次做对。不走 api.wrong：本站返回的是收尾，叫它会把提示计时清掉
                 if (itemId === 'slippers') {
                   speak('bh_slip_no','拖鞋留在家里，出门不用带哦。');
                 } else if (typeof speak === 'function' && el.dataset.tip) {
@@ -450,14 +548,7 @@ function playPop() {
         <g class="bh-item" id="item-coat" data-id="coat" data-target="true" data-name="外套" transform="translate(88, 215)">
           <rect x="-18" y="-16" width="168" height="165" fill="#ffffff" opacity="0.001" pointer-events="all"/>
           <ellipse cx="66" cy="134" rx="50" ry="10" fill="rgba(75,51,38,0.14)"/>
-          <path d="M36 16 L96 16 L126 52 L106 72 L96 58 L96 126 L36 126 L36 58 L26 72 L6 52 Z" fill="#7FA6C2" stroke="#4B3326" stroke-width="4" stroke-linejoin="round"/>
-          <path d="M48 16 Q66 32 84 16" fill="#FBF3E4" stroke="#4B3326" stroke-width="3.2" stroke-linejoin="round"/>
-          <line x1="66" y1="26" x2="66" y2="126" stroke="#4B3326" stroke-width="3.2"/>
-          <circle cx="78" cy="54" r="5" fill="#E3A93B" stroke="#4B3326" stroke-width="2.2"/>
-          <circle cx="78" cy="80" r="5" fill="#E3A93B" stroke="#4B3326" stroke-width="2.2"/>
-          <circle cx="78" cy="106" r="5" fill="#E3A93B" stroke="#4B3326" stroke-width="2.2"/>
-          <rect x="43" y="88" width="16" height="18" rx="4" fill="#6D94B0" stroke="#4B3326" stroke-width="2.2"/>
-          <rect x="73" y="88" width="16" height="18" rx="4" fill="#6D94B0" stroke="#4B3326" stroke-width="2.2"/>
+          ${BH_COAT}
         </g>
 
         <!-- 【寻物目标 2】：一对芥末黄条纹小袜子（露在地毯边） -->
@@ -465,38 +556,23 @@ function playPop() {
         <g class="bh-item" id="item-socks" data-id="socks" data-target="true" data-name="袜子" transform="translate(245, 365)">
           <rect x="-15" y="-15" width="155" height="125" fill="#ffffff" opacity="0.001" pointer-events="all"/>
           <ellipse cx="64" cy="95" rx="54" ry="10" fill="rgba(75,51,38,0.14)"/>
-          <!-- 左袜 -->
-          <path d="M18 12 L46 12 L46 58 L68 68 Q76 74 68 86 Q60 92 44 84 L18 70 Z" fill="#E3A93B" stroke="#4B3326" stroke-width="3.8" stroke-linejoin="round"/>
-          <line x1="19" y1="26" x2="45" y2="26" stroke="#D9573B" stroke-width="6"/>
-          <line x1="19" y1="38" x2="45" y2="38" stroke="#FBF3E4" stroke-width="5"/>
-          <!-- 右袜 -->
-          <g transform="translate(48, 8)">
-            <path d="M18 12 L46 12 L46 58 L68 68 Q76 74 68 86 Q60 92 44 84 L18 70 Z" fill="#E3A93B" stroke="#4B3326" stroke-width="3.8" stroke-linejoin="round"/>
-            <line x1="19" y1="26" x2="45" y2="26" stroke="#D9573B" stroke-width="6"/>
-            <line x1="19" y1="38" x2="45" y2="38" stroke="#FBF3E4" stroke-width="5"/>
-          </g>
+          ${BH_SOCKS}
         </g>` : ''}
 
         <!-- 统一暖暖绘本小熊主角（复用 Q_FAM.cub()＋圆润小脚掌） -->
         <g id="bh-bear-target" transform="translate(465, 225)">
           <ellipse cx="90" cy="218" rx="64" ry="12" fill="rgba(75,51,38,0.16)"/>
           <g transform="scale(1.5)">
-            <ellipse cx="42" cy="138" rx="12" ry="7.5" fill="#B9784A" stroke="#4B3326" stroke-width="2.4"/>
-            <ellipse cx="78" cy="138" rx="12" ry="7.5" fill="#B9784A" stroke="#4B3326" stroke-width="2.4"/>
+            ${BH_BARE_FEET}
             ${typeof Q_FAM !== 'undefined' ? Q_FAM.cub() : ''}
             <!-- 穿好后的雾蓝小外套 -->
             <g id="bear-coat-dressed" style="display:none;">
-              <path d="M26 100 Q60 92 94 100 Q100 124 90 134 Q60 142 30 134 Q20 124 26 100 Z" fill="#7FA6C2" stroke="#4B3326" stroke-width="2.6" stroke-linejoin="round"/>
-              <line x1="60" y1="98" x2="60" y2="137" stroke="#4B3326" stroke-width="2.2"/>
-              <circle cx="67" cy="110" r="2.5" fill="#E3A93B"/>
-              <circle cx="67" cy="122" r="2.5" fill="#E3A93B"/>
+              ${BH_WORN_COAT}
             </g>
             <!-- 穿好后的条纹小袜子 -->
             <g id="bear-socks-dressed" style="display:none;">
-              <ellipse cx="42" cy="138" rx="13" ry="8" fill="#E3A93B" stroke="#4B3326" stroke-width="2.4"/>
-              <line x1="34" y1="138" x2="50" y2="138" stroke="#D9573B" stroke-width="3"/>
-              <ellipse cx="78" cy="138" rx="13" ry="8" fill="#E3A93B" stroke="#4B3326" stroke-width="2.4"/>
-              <line x1="70" y1="138" x2="86" y2="138" stroke="#D9573B" stroke-width="3"/>
+              <g transform="translate(58 122) scale(-.36 .25)">${BH_SOCK}</g>
+              <g transform="translate(62 122) scale(.36 .25)">${BH_SOCK}</g>
             </g>
           </g>
         </g>
@@ -892,7 +968,7 @@ function playPop() {
   // 第 5 站：玄关穿戴出门（围巾、小雨靴穿在小熊身上＋小水壶装进书包，★★★ 保留拖鞋干扰项）
   const bhStepDoor = renderHiddenObjectStation({
     key: 'bh_door',
-    ask: '穿好围巾雨靴，装好小书包',
+    ask: lv => lv === 1 ? '戴上围巾，把水壶放进书包' : '戴上围巾，穿好雨靴，把水壶放进书包',
     speech: '准备出门啦！穿好要穿的，把东西装进小书包吧。',
     mark: '🎒',
     targetContainerSelector: '#bh-door-bear, #bh-bear-bag',
@@ -950,72 +1026,52 @@ function playPop() {
         <g id="bh-bear-bag" transform="translate(238, 252)">
           <rect x="0" y="12" width="88" height="82" rx="22" fill="#E3A93B" stroke="#4B3326" stroke-width="4"/>
           <path d="M26 12 Q44 -8 62 12" stroke="#4B3326" stroke-width="4" fill="none"/>
-          <line x1="20" y1="48" x2="68" y2="48" stroke="#D9573B" stroke-width="3.5"/>
-          <g id="stored-bottle" style="display:none;" transform="translate(62, 12)">
-            <rect width="24" height="40" rx="6" fill="#F2C14E" stroke="#4B3326" stroke-width="2.5"/>
-            <rect x="3" y="-5" width="18" height="8" rx="2" fill="#D9573B"/>
+          <line x1="20" y1="48" x2="52" y2="48" stroke="#D9573B" stroke-width="3.5"/>
+          <g id="stored-bottle" style="display:none;">
+            <g transform="translate(56 8) scale(.36)">${BH_BOTTLE}</g>
           </g>
+          <path d="M58 37 H87 V59 Q87 66 80 66 H65 Q58 66 58 59 Z" fill="#E3A93B" stroke="#4B3326" stroke-width="2.5"/>
+          <circle id="bh-pocket-arrival" cx="73" cy="33" r="1" fill="none" pointer-events="none"/>
         </g>
 
         <!-- 玄关准备出门的统一绘本小熊（穿围巾、穿雨靴目标） -->
         <g id="bh-door-bear" transform="translate(380, 232)">
           <ellipse cx="78" cy="190" rx="56" ry="11" fill="rgba(75,51,38,0.16)"/>
           <g transform="scale(1.3)">
-            <ellipse cx="42" cy="138" rx="12" ry="7.5" fill="#B9784A" stroke="#4B3326" stroke-width="2.4"/>
-            <ellipse cx="78" cy="138" rx="12" ry="7.5" fill="#B9784A" stroke="#4B3326" stroke-width="2.4"/>
+            ${BH_BARE_FEET}
             ${typeof Q_FAM !== 'undefined' ? Q_FAM.cub() : ''}
-            <path d="M26 100 Q60 92 94 100 Q100 124 90 134 Q60 142 30 134 Q20 124 26 100 Z" fill="#7FA6C2" stroke="#4B3326" stroke-width="2.6" stroke-linejoin="round"/>
+            ${BH_WORN_COAT}
+            <circle id="bh-scarf-arrival" cx="60" cy="98" r="1" fill="none" pointer-events="none"/>
+            <circle id="bh-boots-arrival" cx="60" cy="138" r="1" fill="none" pointer-events="none"/>
             <!-- 穿好后的红黄条纹围巾 -->
             <g id="stored-scarf" style="display:none;">
-              <path d="M30 92 Q60 108 90 92 Q94 104 80 110 L76 132 L62 132 L65 106 Q38 108 30 92 Z" fill="#D9573B" stroke="#4B3326" stroke-width="2.6" stroke-linejoin="round"/>
-              <line x1="65" y1="114" x2="76" y2="114" stroke="#E3A93B" stroke-width="3.5"/>
-              <line x1="64" y1="124" x2="75" y2="124" stroke="#E3A93B" stroke-width="3.5"/>
+              ${BH_WORN_SCARF}
             </g>
             <!-- 穿好后的小红雨靴 -->
             <g id="stored-boots" style="display:none;">
-              <rect x="30" y="128" width="22" height="18" rx="5" fill="#D9573B" stroke="#4B3326" stroke-width="2.4"/>
-              <rect x="68" y="128" width="22" height="18" rx="5" fill="#D9573B" stroke="#4B3326" stroke-width="2.4"/>
-              <rect x="30" y="142" width="22" height="4.5" fill="#E3A93B"/>
-              <rect x="68" y="142" width="22" height="4.5" fill="#E3A93B"/>
+              ${BH_WORN_BOOTS}
             </g>
           </g>
         </g>
 
         <!-- 【寻物目标 1】：温暖条纹长围巾（挂在衣帽架上 → 穿到小熊身上） -->
-        <g class="bh-item" id="item-scarf" data-id="scarf" data-target="true" data-container="#bh-door-bear" data-name="围巾" transform="translate(55, 110)">
+        <g class="bh-item" id="item-scarf" data-id="scarf" data-target="true" data-container="#bh-door-bear" data-arrival="#bh-scarf-arrival" data-name="围巾" transform="translate(55, 110)">
           <rect x="-15" y="-12" width="128" height="160" fill="#ffffff" opacity="0.001" pointer-events="all"/>
-          <path d="M18 28 Q52 10 86 28 Q94 40 82 46 Q52 28 22 46 Q12 40 18 28 Z" fill="#D9573B" stroke="#4B3326" stroke-width="3.8" stroke-linejoin="round"/>
-          <path d="M56 40 L52 114 L80 114 L84 38 Z" fill="#C4482F" stroke="#4B3326" stroke-width="3.4" stroke-linejoin="round"/>
-          <rect x="54" y="64" width="27" height="11" fill="#E3A93B"/>
-          <rect x="53" y="90" width="27" height="11" fill="#E3A93B"/>
-          <path d="M24 42 Q28 84 22 130 L52 130 Q58 84 52 40 Z" fill="#D9573B" stroke="#4B3326" stroke-width="3.8" stroke-linejoin="round"/>
-          <path d="M25 66 L53 64 L54 78 L24 80 Z" fill="#E3A93B"/>
-          <path d="M23 98 L53 96 L52 110 L22 112 Z" fill="#E3A93B"/>
+          <g class="bh-flight-art">${BH_SCARF}</g>
         </g>
 
         <!-- 【寻物目标 2】：儿童小水壶（挂在衣帽架下钩 → 装进书包） -->
-        <g class="bh-item" id="item-bottle" data-id="bottle" data-target="true" data-container="#bh-bear-bag" data-name="小水壶" transform="translate(152, 180)">
+        <g class="bh-item" id="item-bottle" data-id="bottle" data-target="true" data-container="#bh-bear-bag" data-arrival="#bh-pocket-arrival" data-name="小水壶" transform="translate(152, 180)">
           <rect x="-15" y="-15" width="115" height="140" fill="#ffffff" opacity="0.001" pointer-events="all"/>
-          <rect x="10" y="28" width="52" height="76" rx="16" fill="#F2C14E" stroke="#4B3326" stroke-width="3.8"/>
-          <rect x="18" y="12" width="36" height="18" rx="6" fill="#D9573B" stroke="#4B3326" stroke-width="3.2"/>
-          <circle cx="36" cy="21" r="3.5" fill="#FBF3E4"/>
-          <path d="M-4 42 Q36 90 76 42" stroke="#E85D3B" stroke-width="4" fill="none"/>
-          <circle cx="36" cy="66" r="7.5" fill="#D9573B"/>
+          <g class="bh-flight-art">${BH_BOTTLE}</g>
         </g>
 
         <!-- 【寻物目标 3】：亮红小雨靴（摆在玄关地板 → 穿到小熊脚上） (★★/★★★) -->
         ${items.some(x => x.id === 'boots') ? `
-        <g class="bh-item" id="item-boots" data-id="boots" data-target="true" data-container="#bh-door-bear" data-name="小雨靴" transform="translate(565, 392)">
+        <g class="bh-item" id="item-boots" data-id="boots" data-target="true" data-container="#bh-door-bear" data-arrival="#bh-boots-arrival" data-name="小雨靴" transform="translate(565, 392)">
           <rect x="-15" y="-15" width="150" height="120" fill="#ffffff" opacity="0.001" pointer-events="all"/>
           <ellipse cx="66" cy="84" rx="58" ry="10" fill="rgba(75,51,38,0.16)"/>
-          <path d="M10 15 L40 15 L40 54 L68 54 Q79 54 79 68 L8 68 Q2 68 2 58 L10 15 Z" fill="#D9573B" stroke="#4B3326" stroke-width="3.8" stroke-linejoin="round"/>
-          <rect x="8" y="10" width="34" height="7" rx="3" fill="#E3A93B" stroke="#4B3326" stroke-width="2.4"/>
-          <rect x="2" y="68" width="77" height="11" rx="4" fill="#E3A93B" stroke="#4B3326" stroke-width="2.8"/>
-          <g transform="translate(46, -8)">
-            <path d="M10 15 L40 15 L40 54 L68 54 Q79 54 79 68 L8 68 Q2 68 2 58 L10 15 Z" fill="#D9573B" stroke="#4B3326" stroke-width="3.8" stroke-linejoin="round"/>
-            <rect x="8" y="10" width="34" height="7" rx="3" fill="#E3A93B" stroke="#4B3326" stroke-width="2.4"/>
-            <rect x="2" y="68" width="77" height="11" rx="4" fill="#E3A93B" stroke="#4B3326" stroke-width="2.8"/>
-          </g>
+          <g class="bh-flight-art">${BH_BOOTS}</g>
         </g>` : ''}
 
         <!-- 干扰项：居家绿拖鞋 (★★★) -->
@@ -1073,23 +1129,18 @@ function playPop() {
           <rect x="75" y="105" width="44" height="73" rx="5" fill="#B97A4E" stroke="#4B3326" stroke-width="3.5"/>
           <circle cx="110" cy="140" r="3" fill="#E3A93B"/>
         </g>
-        <!-- 小熊穿戴整齐（外套＋围巾＋小红雨靴＋黄色小书包）出门 -->
+        <!-- 小熊穿戴整齐出门 -->
         <g transform="translate(345, 118) scale(1.12)">
           <ellipse cx="60" cy="146" rx="46" ry="8" fill="rgba(75,51,38,0.16)"/>
           <!-- 背后露出的黄色小书包 -->
           <rect x="18" y="92" width="84" height="44" rx="14" fill="#E3A93B" stroke="#4B3326" stroke-width="2.6"/>
-          ${typeof Q_FAM !== 'undefined' ? Q_FAM.cub() : ''}
-          <path d="M26 100 Q60 92 94 100 Q100 124 90 134 Q60 142 30 134 Q20 124 26 100 Z" fill="#7FA6C2" stroke="#4B3326" stroke-width="2.6" stroke-linejoin="round"/>
+          ${BH_BARE_FEET}
+          ${Q_FAM.cub()}
+          ${BH_WORN_COAT}
           <!-- 书包肩带 -->
           <path d="M38 98 L36 130 M82 98 L84 130" stroke="#E3A93B" stroke-width="5" stroke-linecap="round"/>
-          <!-- 红黄条纹围巾 -->
-          <path d="M30 92 Q60 108 90 92 Q94 104 80 110 L76 130 L62 130 L65 106 Q38 108 30 92 Z" fill="#D9573B" stroke="#4B3326" stroke-width="2.6" stroke-linejoin="round"/>
-          <line x1="65" y1="114" x2="76" y2="114" stroke="#E3A93B" stroke-width="3.2"/>
-          <!-- 小红雨靴 -->
-          <rect x="30" y="128" width="22" height="18" rx="5" fill="#D9573B" stroke="#4B3326" stroke-width="2.4"/>
-          <rect x="68" y="128" width="22" height="18" rx="5" fill="#D9573B" stroke="#4B3326" stroke-width="2.4"/>
-          <rect x="30" y="142" width="22" height="4.5" fill="#E3A93B"/>
-          <rect x="68" y="142" width="22" height="4.5" fill="#E3A93B"/>
+          ${BH_WORN_SCARF}
+          ${G.played?.[BEAR_HOME_STEPS.length-1]?.lv>1 ? BH_WORN_BOOTS : ''}
         </g>
         <!-- 前 7 故事同款暖暖绘本小兔、小狗来接小熊一起玩 -->
         ${typeof qFig === 'function' && typeof GART !== 'undefined' && typeof GUESTS !== 'undefined' ? `

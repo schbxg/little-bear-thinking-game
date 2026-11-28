@@ -10,13 +10,14 @@
    换成 PWA 需要的 head（manifest、主屏图标、全屏显示）。
 2. 文末加上 service worker 注册。
 3. 生成 sw.js，缓存名 xiaoxiong-v<版本号>（缓存名变了，设备才会更新）。
+   页面先用缓存打开，同时在后台拉新版本；下一次打开用新版本。语音文件仍先读缓存。
 4. 检查源码里「版本 N」和传入的版本号一致。
 """
 import hashlib, os, re, sys, zipfile
 HERE = os.path.dirname(os.path.abspath(__file__))
 LAST_BUILD_FILE = os.path.join(HERE, 'dist', '.last_build')
 HEAD_PRE = '<!doctype html>\n<html lang="zh-CN"><head>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">\n'
-HEAD_MID = '<meta name="apple-mobile-web-app-capable" content="yes">\n<meta name="mobile-web-app-capable" content="yes">\n<meta name="apple-mobile-web-app-title" content="思维乐园">\n<meta name="apple-mobile-web-app-status-bar-style" content="default">\n<meta name="theme-color" content="#D9F0F7">\n<link rel="manifest" href="manifest.json">\n<link rel="apple-touch-icon" href="icon-180.png">\n<link rel="icon" href="icon-192.png">\n<style>:root{color-scheme:light;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);box-sizing:border-box;height:100%}body{margin:0;font:14px system-ui,-apple-system,sans-serif}img{max-width:100%}[hidden]{display:none!important}</style>\n</head><body>\n'
+HEAD_MID = '<meta name="apple-mobile-web-app-capable" content="yes">\n<meta name="mobile-web-app-capable" content="yes">\n<meta name="apple-mobile-web-app-title" content="思维乐园">\n<meta name="apple-mobile-web-app-status-bar-style" content="default">\n<meta name="theme-color" content="#F3E6D0">\n<link rel="manifest" href="manifest.json">\n<link rel="apple-touch-icon" href="icon-180.png">\n<link rel="icon" href="icon-192.png">\n<style>:root{color-scheme:light;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);box-sizing:border-box;height:100%}body{margin:0;font:14px system-ui,-apple-system,sans-serif}img{max-width:100%}[hidden]{display:none!important}</style>\n</head><body>\n'
 TAIL = "\n<script>\nif('serviceWorker' in navigator){addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}))}\n</script>\n</body></html>\n"
 SW = """const CACHE='xiaoxiong-v%s';
 const FILES=['./','./index.html','./manifest.json','./icon-180.png','./icon-192.png','./icon-512.png'];
@@ -37,18 +38,57 @@ async function cleanVoice(){
     }));
   }catch(e){}
 }
+function voiceRange(hit,range){
+  const m=/bytes=(\d+)-(\d*)/.exec(range||'');
+  if(!m)return hit;
+  return hit.arrayBuffer().then(buf=>{
+    const off=+m[1],end=m[2]?+m[2]:buf.byteLength-1,last=Math.min(end,buf.byteLength-1);
+    if(off<0||off>last)return new Response(null,{status:416});
+    const slice=buf.slice(off,last+1);
+    return new Response(slice,{status:206,headers:{
+      'Content-Type':hit.headers.get('Content-Type')||'application/octet-stream',
+      'Content-Range':'bytes '+off+'-'+last+'/'+buf.byteLength,
+      'Content-Length':String(slice.byteLength),
+      'Accept-Ranges':'bytes'
+    }});
+  });
+}
 self.addEventListener('install',e=>{e.waitUntil(caches.open(CACHE).then(c=>c.addAll(FILES)));self.skipWaiting()});
 self.addEventListener('activate',e=>{e.waitUntil(Promise.all([caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==CACHE&&k!=='xiaoxiong-voice').map(k=>caches.delete(k)))),cleanVoice()]).then(()=>self.clients.claim()))});
 self.addEventListener('fetch',e=>{
   const u=new URL(e.request.url);
-  if(e.request.method!=='GET'||u.origin!==location.origin||u.pathname.includes('/api/'))return;
-  // 小熊语音包（文件名里带内容哈希，内容不会变）：先查缓存，没有才下载，下载后长期保存；和版本缓存分开，升级游戏不用重新下载
+  if(e.request.method!=='GET'||u.origin!==location.origin||u.pathname.includes('/api/')||u.pathname.endsWith('/sw.js'))return;
+  // 语音包文件名带内容哈希，内容不会变。整文件进长期缓存；按句子要的那一段从缓存里切，不必等整包下完。
   if(u.pathname.includes('/voice/')&&!u.pathname.endsWith('packs.json')){
-    e.respondWith(caches.open('xiaoxiong-voice').then(c=>c.match(e.request).then(r=>r||fetch(e.request).then(res=>{if(res.ok)c.put(e.request,res.clone());return res}))));
+    e.respondWith((async()=>{
+      const c=await caches.open('xiaoxiong-voice');
+      const key=new Request(u.origin+u.pathname);
+      const hit=await c.match(key);
+      const range=e.request.headers.get('range');
+      if(hit)return range?voiceRange(hit,range):hit;
+      const res=await fetch(e.request);
+      // 页面负责把完整语音包写入缓存，缓存成功后才显示「离线就绪」。
+      if(res&&res.ok&&res.status===200&&!u.pathname.endsWith('.bin')){
+        e.waitUntil(c.put(key,res.clone()).catch(()=>{}));
+      }
+      return res;
+    })());
     return;
   }
-  e.respondWith(fetch(e.request).then(res=>{if(res.ok){const c=res.clone();caches.open(CACHE).then(x=>x.put(e.request,c))}return res})
-    .catch(()=>caches.match(e.request,{ignoreSearch:true}).then(r=>r||caches.match('./index.html'))));
+  // 页面、图标、清单：先回缓存，后台再拉新的。这一次打开不等网络；新版本到了，下次打开才换上。
+  e.respondWith((async()=>{
+    const cache=await caches.open(CACHE);
+    const cached=await cache.match(e.request,{ignoreSearch:true});
+    const refresh=fetch(e.request).then(res=>{if(res&&res.ok)cache.put(e.request,res.clone());return res}).catch(()=>null);
+    if(cached){e.waitUntil(refresh);return cached}
+    const res=await refresh;
+    if(res)return res;
+    if(e.request.mode==='navigate'){
+      const home=await cache.match('./index.html');
+      if(home)return home;
+    }
+    return new Response('',{status:504});
+  })());
 });
 """
 
@@ -127,7 +167,7 @@ def main():
         z.writestr('xiaoxiong/', '')
         z.writestr('xiaoxiong/sw.js', SW % v)
         z.writestr('xiaoxiong/index.html', to_index(src))
-        for f in ['manifest.json', '安装说明.txt', 'icon-180.png', 'icon-192.png', 'icon-512.png']:
+        for f in ['manifest.json', '安装说明.txt', 'schema.sql', 'icon-180.png', 'icon-192.png', 'icon-512.png']:
             z.write(os.path.join(HERE, f), 'xiaoxiong/' + f)
         # 小熊语音包（tools/voice/make_voice.py 生成在 src/voice/）：packs.json 和它列出的文件
         vdir = os.path.join(HERE, 'voice'); pj = os.path.join(vdir, 'packs.json'); note = '没有语音包，游戏会用系统声音'

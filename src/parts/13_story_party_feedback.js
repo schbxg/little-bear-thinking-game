@@ -250,7 +250,7 @@ function pCake(lv){return ()=>{
         if(!ready){b.classList.remove('candle-wait');void b.offsetWidth;b.classList.add('candle-wait');return}
         b.classList.add('out');b.innerHTML=candleSVG(b.closest('.phole').dataset.c,false)+'<i class="puff"></i>';blown++;
         blip(300,120,0,.12,.05);speak('n'+blown,CNT[blown]);
-        if(blown===n)setTimeout(()=>{if(my!==token)return;box.querySelector('.pcake-m').classList.add('cheer');gHappy(box,'.pguests .guest');speak('p_hbd','祝你生日快乐！');api.done(box,true)},800);
+        if(blown===n)setTimeout(()=>{if(my!==token)return;box.querySelector('.pcake-m').classList.add('cheer');gHappy(box,'.pguests .guest');speak('p_hbd','祝你生日快乐！');api.done(box)},800);
       }));
     };
     R.pBlowNow=blowPhase;
@@ -287,7 +287,7 @@ function pSnap(box,who,api){
   const f=box.querySelector('.pflash');f.classList.remove('on');void f.offsetWidth;f.classList.add('on');
   const ph=document.createElement('div');ph.className='pphoto';
   ph.innerHTML=`<div class="pphoto-in">${who.map(x=>x.k==='bear'?pBearHTML(.5):pGHTML(x.g,'',.5)).join('')}</div>`;
-  setTimeout(()=>{if(my!==token)return;box.querySelector('.pstage').appendChild(ph);gHappy(box,'.pspot .guest');api.done(box,true)},600);
+  setTimeout(()=>{if(my!==token)return;box.querySelector('.pstage').appendChild(ph);gHappy(box,'.pspot .guest');api.done(box)},600);
 }
 
 const PARTY_STEPS=[['pattern','挂彩旗，找找规律',lv=>pFlags(lv)()],['spatial','装礼物，找一样的影子',lv=>pGifts(lv)()],['memory','猜礼物，记一记',lv=>pGuess(lv)()],['number','插蜡烛、吹蜡烛，数一数',lv=>pCake(lv)()],['compare','拍合照，从小到大排一排',lv=>pPhoto(lv)()]];

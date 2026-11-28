@@ -36,6 +36,7 @@ const EN_STORY={guests:1,beach:1,park:1,picnic:1,farm:1,party:1,hero:1,bearhome:
    没有 last 的（版本 43 留下的进度）按玩过的次数算：玩过单数次，下一局英文。 */
 let EN_LOG=store.get('xxs-enlog',null);if(!EN_LOG||typeof EN_LOG!=='object')EN_LOG={};EN_LOG.last=EN_LOG.last||{};EN_LOG.zh=EN_LOG.zh||{};
 function enNext(st){
+  if(typeof isEnUI==='function'&&isEnUI())return !!(st&&EN_STORY[st.id]);
   if(S.enMode!==true||!st||!EN_STORY[st.id])return false;
   const n=storyPlays(st);if(n<1||EN_LOG.zh[st.id])return false;
   const l=EN_LOG.last[st.id];return l?l==='zh':n%2===1;
@@ -60,6 +61,7 @@ function drawTray(){
   G.seq.forEach((_,i)=>{const d=document.createElement('div');const mk=G.marks&&G.marks[i];d.className='slot'+(mk?' got':'')+(!mk&&i===G.i?' cur':'');d.textContent=mk||'';tr.appendChild(d)});   // 版本 30：圆点表示进度（标记文字由 CSS 收起）
 }
 function nextRound(){
+  clearRoundCleanup();
   if(G.i>=G.seq.length)return finish();
   const id=G.seq[G.i],lv=levelFor(id),cs=G.story&&G.story.custom&&G.story.steps[G.i],R=G.reuse||(cs?cs[2](lv):makeRound(id,lv));G.reuse=null;   // 样板故事每一站有自己的玩法；版本 34（ENG-102）：打盹醒来重做同一题
   if(cs)G.lastMech=R.mech;
@@ -99,7 +101,7 @@ function renderQ(R){
   setTimeout(()=>speak(R.key,G.verb+R.speech),250);
 }
 function record(id,lv,first,t=Date.now()){
-  if(enTalk())return;   // 版本 39：英文小客人站不升级、不记进最近对错。练一练那一站仍记
+  // 英文小客人站和中文站一样记入最近对错，也会升级、降级。练一练没有英文站
   const d=P[id];const h=d.hist[lv];h.push(first?1:0);if(h.length>8)h.shift();
   d.last=t;d.plays++;
   const recent=h.slice(-6);
@@ -120,7 +122,7 @@ function record(id,lv,first,t=Date.now()){
       after[d.lv]=Math.max(t,after[d.lv]||0);
       d.hist[lv]=[];
       d.hist[d.lv]=[];
-      d.mastered[d.lv-1]=false;
+      d.mastered[lv-1]=false;   // 清掉刚没稳住的这一级。lv 是这一题的级别，下一级的星留着
     }
   }
   // 本局连续两题需要提示：临时降一级（练一练仍生效）
@@ -202,8 +204,7 @@ function kidSummary(kind){
   const up=[...new Set((G.upIds||[]))];
   if(up.length)lines.push(`你的${KID_GAME[up[0]]}本领变大啦，升级了！`);
   // ⑤ 结尾
-  const got=G.got.filter(Boolean).length;
-  lines.push(kind==='end'?`你得到了${got}张贴纸，我们去贴起来吧！`:`你得到了${got}张贴纸。小熊困啦，要去睡觉了，明天再来玩吧！`);
+  lines.push(kind==='end'?'这一局玩完啦，我们去看看小熊准备的礼物吧！':'小熊困啦，要去睡觉了，明天再来玩吧！');
   return lines;
 }
 let seqTok=0;
@@ -229,17 +230,16 @@ function playEndSummary(){
 }
 function finish(){
   HOOKS.beforeFinish.forEach(fn=>fn());
-  G.got=[G.stickers[0]];G.saved=0;   // 版本 22：走完一次得 1 张贴纸
-  show('end');const n=G.got.filter(Boolean).length;
-  $('#endTitle').textContent=`得到 ${n} 张贴纸！`;
-  const es=$('#endStickers');es.innerHTML='';
-  G.got.forEach((s,i)=>{const sp=document.createElement('span');sp.textContent=s;sp.style.animationDelay=(i*.1)+'s';es.appendChild(sp)});
+  G.got=[G.stickers[0]];G.saved=0;   // 保留后台进度字段兼容
+  show('end');
+  $('#endTitle').textContent=G.story?G.story.title:'闯关完成！';
+  const es=$('#endStickers');if(es)es.innerHTML='';
   const names=[...new Set(G.seq)].map(id=>DMAP[id].name).join('、');
   saveGot();G.done=true;
   if(G.story){enLogEnd();clearResume(G.story.id);STORY_LOG.last=G.story.id;STORY_LOG.plays[G.story.id]=storyPlays(G.story)+1;store.set('xxs-story',STORY_LOG);markDirty()}   // 走完才算玩过（打 ✓）
   logSession(G.seq.length);
   const mine=LOGD.r.filter(x=>x.t>=G.ts),okN=mine.filter(x=>x.ok).length,mm=Math.max(1,Math.round((Date.now()-G.ts)/6e4));
-  $('#endSum').textContent=(G.story?G.story.outro+' ':'')+`今天练了：${names}`+(G.ups.length?`。${G.ups.join('，')}！`:'。')+` 这局 ${mine.length} 题里有 ${okN} 题一次就做对，用时约 ${mm} 分钟，详细情况在家长中心的成长报告里。新贴纸已经放进贴纸册，玩累了就去喝口水、看看窗外吧。`;
+  $('#endSum').textContent=(G.story?G.story.outro+' ':'')+`今天练了：${names}`+(G.ups.length?`。${G.ups.join('，')}！`:'。')+` 这局 ${mine.length} 题里有 ${okN} 题一次就做对，用时约 ${mm} 分钟，详细情况在家长中心的成长报告里。今天表现真棒，玩累了就去喝口水、看看窗外吧。`;
   clearTimeout(endIdleT);
   sGood();bear('happy');
   const td=showTask('#endTask',G.story&&G.story.task?[G.story.task]:[...new Set(G.seq)]),my2=token;
@@ -259,7 +259,7 @@ function show(id){
   $('#homeBtn').hidden=id==='home';$('#homeBtn').classList.toggle('gated',id==='play');
   $('#homeBtn').setAttribute('aria-label',id==='play'?'按住回到小熊的家':'回到小熊的家');
   $('#buddy').hidden=id!=='play'&&id!=='storyScr';
-  if(id!=='play')clearIdle();
+  if(id!=='play'){clearRoundCleanup();clearIdle()}
   if(id!=='end')clearTimeout(endIdleT);
   if(prev!==id)stopClap();
   if(prev!==id&&(prev==='end'||prev==='sleep'))seqTok++;
@@ -281,7 +281,7 @@ const cv=$('#fx'),cx=cv.getContext('2d');let parts=[],raf=0;
 function fit(){const d=devicePixelRatio||1;cv.width=innerWidth*d;cv.height=innerHeight*d;cx.setTransform(d,0,0,d,0,0)}fit();addEventListener('resize',fit);
 function burst(x,y){
   if(reduced)return;
-  const cols=['#FF7A4D','#FFC83A','#3BB273','#2F7BE0','#E8453C','#B57EDC'];
+  const cols=['#D9573B','#E3A93B','#8FAE83','#7FA6C2','#E58A9A','#F2C14E'];
   for(let i=0;i<46;i++){const a=Math.random()*Math.PI*2,sp=4+Math.random()*7;parts.push({x,y,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp-5,r:5+Math.random()*7,c:rand(cols),rot:Math.random()*6,vr:(Math.random()-.5)*.3,life:70+Math.random()*30,star:Math.random()<.5})}
   if(!raf)raf=requestAnimationFrame(tick);
 }
@@ -296,12 +296,15 @@ function tick(){
 /* ================= 云端保存（Cloudflare）：合并同步 ================= */
 // 原则：每台设备都保留完整的本机数据；同步时“取回 → 合并 → 上传”，所以多台设备同时玩、断网玩都不会丢。
 const newRecSync=()=>({upload:new Set(),download:new Set(),remove:new Set(),checked:false});
-var SYNC={code:store.get('xxs-sync-code',''),last:store.get('xxs-sync-last',0),dirty:false,busy:false,queued:null,t:0,msg:'',joinArmed:'',rec:newRecSync()};
+var SYNC={code:store.get('xxs-sync-code',''),last:store.get('xxs-sync-last',0),dirty:false,change:0,busy:false,queued:null,t:0,msg:'',joinArmed:'',rec:newRecSync()};
 var RDEL=store.get('xxs-recdel',{});   // 删除过的录音：{句子编号: 删除时间}
-function markDirty(){store.set('xxs-local-at',Date.now());if(typeof SYNC==='undefined'||!SYNC||!SYNC.code)return;SYNC.dirty=true;clearTimeout(SYNC.t);SYNC.t=setTimeout(()=>syncNow(false),8000)}
+function markDirty(){store.set('xxs-local-at',Date.now());if(typeof SYNC==='undefined'||!SYNC||!SYNC.code)return;SYNC.change++;SYNC.dirty=true;clearTimeout(SYNC.t);SYNC.t=setTimeout(()=>syncNow(false),8000)}
 function syncErr(e){
   const m=String(e&&e.message||e);
   if(m==='no_kv')return 'Cloudflare 上还没有绑定数据存储（KV）。请按说明在 Cloudflare 里设置好，再重新上传一次安装包。';
+  if(m==='no_db')return 'Cloudflare 上还没有绑定进度数据库（D1）。请按安装说明第六节设置，再重新上传安装包。';
+  if(m==='no_sync_revision')return '云端保存需要新版游戏和服务端。请确认网站已部署新版，再联网重新打开游戏。';
+  if(m==='sync_conflict')return '其他设备正在同步。本机进度已保存，请稍后重试。';
   if(m==='no_worker')return '这个网址还不支持云端保存。请上传新版安装包（里面有 _worker.js），并用你自己的 Cloudflare 网址打开游戏。';
   if(m==='bad_code')return '同步码格式不对，应该是 12 位，像 ABCD-EFGH-JKMN 这样。';
   if(m==='not_found_data')return '云端没有找到这个同步码的数据，请检查有没有输错。';
@@ -321,7 +324,18 @@ async function api(path,opt,code){
   return r;
 }
 let RESET_AT=+store.get('xxs-reset-at',0)||0;   // 版本 25：最近一次清空学习进度的时间（会同步）
-function snapshot(){return{v:2,at:+store.get('xxs-local-at',0)||Date.now(),RS:RESET_AT,
+// 家长设置自己的时间：只在姓名、每日时长、难度、重点、题数、语音包变了才更新。答题只动 at，不再把另一台的设置盖掉
+let SET_AT=store.get('xxs-settings-at',null);
+if(SET_AT===null){
+  SET_AT=settingsSig()===settingsSig(defaultSettings())?0:(+store.get('xxs-local-at',0)||1);
+  store.set('xxs-settings-at',SET_AT);
+}
+function settingsSig(s=S){return JSON.stringify({d:s.diff,r:s.rounds,l:s.lvSet||{},f:[...(s.focus||[])].sort(),n:s.kidName||'',y:s.dayLimit,v:s.voicePack||''})}
+let setSig=settingsSig();
+function bumpSettings(){const sig=settingsSig();if(sig===setSig)return;setSig=sig;SET_AT=Math.max(Date.now(),SET_AT+1);store.set('xxs-settings-at',SET_AT)}
+function adoptSettings(st){setSig=settingsSig();if(st>SET_AT){SET_AT=st;store.set('xxs-settings-at',SET_AT)}}
+const settingsAt=x=>x.ST??x.at??0;   // 旧快照没有 ST，新快照的 ST=0 表示尚未改过家长设置
+function snapshot(){return{v:2,at:+store.get('xxs-local-at',0)||Date.now(),ST:SET_AT||0,RS:RESET_AT,
   S:{diff:S.diff,rounds:S.rounds,lvSet:S.lvSet||{},focus:S.focus||[],kidName:S.kidName||'',dayLimit:S.dayLimit,voicePack:S.voicePack},
   P,BOOK:normBook(BOOK),STORY_LOG,LOG:LOGD,RD:RDEL}}
 
@@ -343,8 +357,11 @@ function mergeBook(a,b){
 }
 function mergeLog(a,b){
   const r=new Map(),s=new Map();
-  [a,b].forEach(L=>{if(!L)return;(L.r||[]).forEach(x=>r.set(x.t+'|'+x.d+'|'+x.m,x));(L.s||[]).forEach(x=>s.set(String(x.s),x))});
-  return{r:[...r.values()].sort((x,y)=>x.t-y.t).slice(-2000),s:[...s.values()].sort((x,y)=>x.s-y.s).slice(-400)};
+  const roundKey=x=>x.uid||x.t+'|'+x.d+'|'+x.m,sessionKey=x=>x.uid||String(x.s);
+  const byKey=(x,y)=>x<y?-1:x>y?1:0;
+  [a,b].forEach(L=>{if(!L)return;(L.r||[]).forEach(x=>r.set(roundKey(x),x));(L.s||[]).forEach(x=>s.set(sessionKey(x),x))});
+  return{r:[...r.values()].sort((x,y)=>x.t-y.t||byKey(roundKey(x),roundKey(y))).slice(-2000),
+    s:[...s.values()].sort((x,y)=>x.s-y.s||byKey(sessionKey(x),sessionKey(y))).slice(-400)};
 }
 function mergeP(pa,pb,log){
   const out=blankP();
@@ -360,7 +377,7 @@ function mergeP(pa,pb,log){
       const ha=a.histAfter?.[L]||0,hb=b.histAfter?.[L]||0,after=Math.max(ha,hb);
       if(after)(o.histAfter||(o.histAfter={}))[L]=after;
       o.mastered[L-1]=(ha===after&&!!a.mastered?.[L-1])||(hb===after&&!!b.mastered?.[L-1]);
-      const fromLog=log.r.filter(x=>x.d===d.id&&x.lv===L&&!x.en&&(!after||x.t>after)).slice(-8).map(x=>x.ok?1:0);
+      const fromLog=log.r.filter(x=>x.d===d.id&&x.lv===L&&(!after||x.t>after)).slice(-8).map(x=>x.ok?1:0);
       o.hist[L]=fromLog.length||after?fromLog:((src.hist&&src.hist[L])||[]).slice(-8);
     });
   });
@@ -374,7 +391,8 @@ function mergeSnap(a,b){
   if(R)LOG.r=LOG.r.filter(x=>x.t>=R);
   const plays={};[a,b].forEach(x=>{if(!fresh(x))return;const p=(x.STORY_LOG&&x.STORY_LOG.plays)||{};for(const k in p)plays[k]=Math.max(plays[k]||0,p[k])});
   const RD=Object.assign({},a.RD||{});for(const k in (b.RD||{}))RD[k]=Math.max(RD[k]||0,b.RD[k]);
-  return{v:2,at:Math.max(a.at||0,b.at||0),RS:R,S:Object.assign({},newer.S||{}),P:mergeP(fresh(a)?a.P:null,fresh(b)?b.P:null,LOG),BOOK:mergeBook(a.BOOK,b.BOOK),
+  const stA=settingsAt(a),stB=settingsAt(b),sWin=stA>=stB&&stA!==0?a:b;
+  return{v:2,at:Math.max(a.at||0,b.at||0),ST:Math.max(stA,stB),RS:R,S:Object.assign({},(sWin.S)||{}),P:mergeP(fresh(a)?a.P:null,fresh(b)?b.P:null,LOG),BOOK:mergeBook(a.BOOK,b.BOOK),
     STORY_LOG:{last:((fresh(newer)?newer:{}).STORY_LOG||{}).last||'',plays},LOG,RD};
 }
 const sameData=(x,y)=>{const f=o=>{const c=Object.assign({},o);delete c.at;delete c.v;return JSON.stringify(c)};return !!x&&!!y&&f(x)===f(y)};
@@ -382,7 +400,7 @@ function applyMerged(m){
   const s=m.S||{};
   if(s.diff)S.diff=s.diff;if(s.rounds)S.rounds=s.rounds;if(s.lvSet)S.lvSet=s.lvSet;if(s.focus)S.focus=s.focus;migrateDiff();
   if(typeof s.voicePack==='string'&&s.voicePack!==S.voicePack){S.voicePack=s.voicePack;if(S.voicePack)loadPack(S.voicePack);else stopPack()}
-  if(typeof s.kidName==='string')S.kidName=s.kidName;if(s.dayLimit!==undefined)S.dayLimit=s.dayLimit;saveS(true);
+  if(typeof s.kidName==='string')S.kidName=s.kidName;if(s.dayLimit!==undefined)S.dayLimit=s.dayLimit;saveS(true);adoptSettings(settingsAt(m));
   P=m.P;saveP(true);BOOK=m.BOOK;saveBook(true);STORY_LOG=m.STORY_LOG;store.set('xxs-story',STORY_LOG);
   if((m.RS||0)>RESET_AT){RESET_AT=m.RS;store.set('xxs-reset-at',RESET_AT);clearResume()}   // 别的设备清空了学习进度
   LOGD=m.LOG;store.set('xxs-log',LOGD);RDEL=m.RD||{};store.set('xxs-recdel',RDEL);
@@ -439,15 +457,29 @@ async function syncNow(withRecs){
   const state=SYNC.rec;
   SYNC.busy=true;drawSync();
   try{
-    const res=await (await api(withRecs?'data':'data?recs=0')).json();
-    if(state!==SYNC.rec)return;
-    const local=snapshot();let merged=local;
-    if(res.data){merged=mergeSnap(local,res.data);applyMerged(merged)}
-    if(!sameData(merged,res.data)){merged.at=Date.now();await api('data',{method:'PUT',headers:{'content-type':'application/json'},body:JSON.stringify(merged)})}
-    if(state!==SYNC.rec)return;
-    store.set('xxs-local-at',merged.at);
-    SYNC.dirty=false;SYNC.last=Date.now();store.set('xxs-sync-last',SYNC.last);SYNC.msg='';
-    if(withRecs)await syncRecs(res.recs||[],state);
+    for(let attempt=0;attempt<4;attempt++){
+      const res=await (await api(withRecs?'data':'data?recs=0')).json();
+      if(state!==SYNC.rec)return;
+      if(!Number.isSafeInteger(res.revision))throw new Error('no_sync_revision');
+      const change=SYNC.change,local=snapshot();
+      const merged=res.data?mergeSnap(local,res.data):local;
+      if(res.data)applyMerged(merged);
+      store.set('xxs-local-at',merged.at);
+      if(res.revision===0||!sameData(merged,res.data)){
+        try{
+          await api('data',{method:'PUT',headers:{'content-type':'application/json','If-Match':'"'+res.revision+'"'},body:JSON.stringify(merged)});
+        }catch(e){
+          if(state!==SYNC.rec)return;
+          if(e.message==='sync_conflict'&&attempt<3)continue;
+          throw e;
+        }
+      }
+      if(state!==SYNC.rec)return;
+      if(change===SYNC.change)SYNC.dirty=false;
+      SYNC.last=Date.now();store.set('xxs-sync-last',SYNC.last);SYNC.msg='';
+      if(withRecs)await syncRecs(res.recs||[],state);
+      return;
+    }
   }catch(e){if(state===SYNC.rec)SYNC.msg=syncErr(e)}
   finally{SYNC.busy=false;drawSync();if(SYNC.queued!==null){const queued=SYNC.queued;SYNC.queued=null;setTimeout(()=>syncNow(queued),500)}}
 }
@@ -460,7 +492,7 @@ function drawSync(){
   $('#syncOff').hidden=on||!$('#syncJoin').hidden;$('#syncOn').hidden=!on;
   $('#syncCodeBig').hidden=!on;$('#syncCodeBig').textContent=SYNC.code;
   const t=SYNC.last?new Date(SYNC.last).toLocaleString('zh-CN',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'}):'';
-  $('#syncStatus').textContent=on?('已开启。下面是你的同步码，请截图或抄下来。多台设备用同一个同步码，进度会自动合并。'+(t?' 上次进度同步：'+t:'')+(SYNC.busy?' · 正在同步…':'')):'未开启。进度、贴纸册和录音目前只存在这台设备上。';
+  $('#syncStatus').textContent=on?('已开启。下面是你的同步码，请截图或抄下来。多台设备用同一个同步码，进度会自动合并。'+(t?' 上次进度同步：'+t:'')+(SYNC.busy?' · 正在同步…':'')):'未开启。学习进度和录音目前只存在这台设备上。';
   const issues=recSyncIssues(),rec=$('#syncRecStatus');
   rec.hidden=!on;rec.className=issues.length?'rec-msg':'muted';
   rec.textContent=issues.length?issues.join(' '):SYNC.rec.checked?'录音：上次检查已同步。':'录音：本次打开后尚未完成检查。';
@@ -477,8 +509,8 @@ function recSyncIssues(){
 $('#syncNew').addEventListener('click',async()=>{
   const code=newCode();SYNC.code=code;SYNC.rec=newRecSync();SYNC.msg='';drawSync();
   let err='';
-  try{const r=await (await api('data',{},code)).json();if(r&&r.data===undefined)throw new Error('no_worker')}catch(e){err=String(e&&e.message)}
-  if(err==='no_kv'||err==='no_worker'||err==='bad_code'){SYNC.code='';SYNC.msg=syncErr(new Error(err));drawSync();return}
+  try{const r=await (await api('data',{},code)).json();if(!Number.isSafeInteger(r.revision))throw new Error('no_sync_revision')}catch(e){err=String(e&&e.message)}
+  if(['no_kv','no_db','no_worker','no_sync_revision','bad_code'].includes(err)){SYNC.code='';SYNC.msg=syncErr(new Error(err));drawSync();return}
   store.set('xxs-sync-code',code);
   if(err){SYNC.msg=syncErr(new Error(err));drawSync();return}   // 没联网：先开着，联网后自动上传
   await syncNow(true);
@@ -489,11 +521,11 @@ $('#syncLink').addEventListener('click',async()=>{
   const code=normCode($('#syncInput').value);
   if(!code){SYNC.msg=syncErr(new Error('bad_code'));drawSync();return}
   let res;
-  try{res=await (await api('data',{},code)).json()}catch(e){SYNC.msg=syncErr(e);drawSync();return}
+  try{res=await (await api('data',{},code)).json();if(!Number.isSafeInteger(res.revision))throw new Error('no_sync_revision')}catch(e){SYNC.msg=syncErr(e);drawSync();return}
   if(!res.data){SYNC.msg=syncErr(new Error('not_found_data'));drawSync();return}
   if(SYNC.joinArmed!==code){
-    SYNC.joinArmed=code;const b=normBook(res.data.BOOK);
-    SYNC.msg=`找到了：云端有贴纸 ${b.placed.length+b.tray.length} 张、录音 ${(res.recs||[]).length} 句。连接后，云端和这台设备上的进度、贴纸、录音会合并在一起，不会丢。确定的话请再点一次「确认连接」。`;
+    SYNC.joinArmed=code;const rN=((res.data.LOG&&res.data.LOG.r)||[]).length;
+    SYNC.msg=`找到了：云端有答题记录 ${rN} 条、录音 ${(res.recs||[]).length} 句。连接后，云端和本机的学习进度与录音会自动合并，不会丢失。确定的话请再点一次「确认连接」。`;
     $('#syncLink').textContent='确认连接';drawSync();return;
   }
   SYNC.code=code;SYNC.rec=newRecSync();store.set('xxs-sync-code',code);SYNC.joinArmed='';SYNC.msg='';
@@ -514,10 +546,25 @@ document.addEventListener('visibilitychange',()=>{
   else syncNow(true);
 });
 setTimeout(()=>syncNow(true),1200);
+addEventListener('online',()=>syncNow(true));
 
 /* ================= 成长报告：记录 ================= */
 var LOGD=store.get('xxs-log',{r:[],s:[]});
-function saveLog(){if(LOGD.r.length>2000)LOGD.r=LOGD.r.slice(-2000);if(LOGD.s.length>400)LOGD.s=LOGD.s.slice(-400);store.set('xxs-log',LOGD);markDirty()}
+// 答题记录整份重写会卡住答对那一下。攒 3 题或 8 秒再写；切到后台、一局结束立刻写。进度和贴纸仍是马上写。
+let logTimer=0,logPend=0;
+function saveLog(now){
+  if(LOGD.r.length>2000)LOGD.r=LOGD.r.slice(-2000);
+  if(LOGD.s.length>400)LOGD.s=LOGD.s.slice(-400);
+  if(!now){
+    logPend++;
+    if(logPend<3){if(!logTimer)logTimer=setTimeout(()=>saveLog(true),8000);return}
+  }
+  logPend=0;clearTimeout(logTimer);logTimer=0;
+  store.set('xxs-log',LOGD);markDirty();
+}
+const flushLog=()=>{if(logPend||logTimer)saveLog(true)};
+addEventListener('visibilitychange',()=>{if(document.hidden)flushLog()});
+addEventListener('pagehide',flushLog);
 const MECH_NAME={choose:'选一选',sort:'分篮子',order:'排排队',beads:'穿珠子',holes:'形状塞洞',shadow:'找影子',puzzle:'拼图',tap:'点一点数',share:'分一分',flip:'翻牌',feed:'喂小动物',conn:'连一连',hide:'捉迷藏'};
 const DRAG=new Set(['sort','order','beads','holes','shadow','puzzle','share','feed','conn']);
 function mechGroup(m){m=m||'';if(m.endsWith('-choose'))return 'choose';return m.replace(/[-\d].*$/,'')}
@@ -525,13 +572,13 @@ function mechGroup(m){m=m||'';if(m.endsWith('-choose'))return 'choose';return m.
 function recordRound(clean){const t=Date.now();record(G.id,G.lv,clean,t);logRound(clean,t)}
 function logRound(clean,t=Date.now()){
   if(!G.id)return;
-  const row={t,d:G.id,lv:G.lv,m:mechGroup(G.R&&G.R.mech),ok:clean?1:0,x:G.miss||0,ms:Math.min(t-(G.t0||t),180000)};
-  if(enTalk())row.en=1;   // 版本 39：只加在英文小客人站。没有这个字段的旧记录仍算中文
+  const row={uid:sid(),t,d:G.id,lv:G.lv,m:mechGroup(G.R&&G.R.mech),ok:clean?1:0,x:G.miss||0,ms:Math.min(t-(G.t0||t),180000)};
+  if(enTalk())row.en=1;   // 标一下这题是英文站。升级和成长报告都算它。没有这个字段的旧记录仍算中文
   LOGD.r.push(row);
   saveLog();
 }
 // 每局（含中途退出）记一条：开始、结束、完成几题
-function logSession(n){if(!G.seq||!G.ts||G.logged)return;G.logged=true;if(n<1)return;LOGD.s.push({s:G.ts,e:Date.now(),n,st:G.story?G.story.id:'',lb:G.label||''});saveLog()}
+function logSession(n){if(!G.seq||!G.ts||G.logged)return;G.logged=true;if(n<1){saveLog(true);return}LOGD.s.push({uid:sid(),s:G.ts,e:Date.now(),n,st:G.story?G.story.id:'',lb:G.label||''});saveLog(true)}
 const dayKey=t=>{const d=new Date(t);return d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate()};
 const sesMin=x=>Math.min(30,Math.max(0,(x.a!=null?x.a:(x.e-x.s))/6e4));   // 版本 31（ENG-001）：有 a（前台真正在玩的毫秒数）就用它；老记录用开始到结束
 function shownLv(id){return (S.lvSet&&S.lvSet[id])||(S.diff!=='auto'?+S.diff:P[id].lv)}
@@ -541,7 +588,7 @@ let REP_DAYS=7;
 function repData(days){
   const now=Date.now(),from=days?now-days*864e5:0,prevFrom=days?from-days*864e5:0;
   const Rall=LOGD.r.filter(x=>x.t>=from),Rpall=days?LOGD.r.filter(x=>x.t>=prevFrom&&x.t<from):[];
-  const R=Rall.filter(x=>!x.en),Rp=Rpall.filter(x=>!x.en);   // 版本 39：英文对错不进正确率、能力和「哪里要多练」。玩了几天仍算上英文那天
+  const R=Rall,Rp=Rpall;   // 英文小客人站的一次答对也算进正确率、能力和「哪里要多练」
   const SS=LOGD.s.filter(x=>x.s>=from);
   const rate=a=>a.length?a.filter(x=>x.ok).length/a.length:null;
   const dom={};
@@ -592,7 +639,7 @@ function renderReport(){
     return `<div class="dcol" title="${lab}" aria-label="${lab}"><div class="dbar-wrap">${i===peak&&x.m?`<span class="dpeak">${Math.round(x.m)}</span>`:''}<div class="dbar${x.m?'':' zero'}" style="height:${h}%"></div></div><span class="dlab">${d.getDate()}</span></div>`}).join('');
   const rows=DOMAINS.map(d=>{const o=D.dom[d.id],st=repStatus(o),lv=shownLv(d.id),w=o.rate==null?0:Math.round(o.rate*100);
     const tip=`${d.name}：一次答对 ${o.ok}/${o.n} 题${o.n?`，平均每题 ${o.sec} 秒`:''}`;
-    return `<div class="drow${o.n<5?' low':''}" title="${tip}"><span class="dname">${d.icon} ${d.name}<small>${'★'.repeat(lv)}</small></span><span class="dtrack"><span class="dfill" style="width:${w}%"></span></span><span class="dval">${o.n?pct(o.rate):'—'}<small>${o.n} 题</small></span><span class="chip-s ${st.c}">${st.t}</span></div>`}).join('');
+    return `<div class="drow${o.n<5?' low':''}" title="${tip}"><span class="dname">${E(d.icon)} ${d.name}<small>${'★'.repeat(lv)}</small></span><span class="dtrack"><span class="dfill" style="width:${w}%"></span></span><span class="dval">${o.n?pct(o.rate):'—'}<small>${o.n} 题</small></span><span class="chip-s ${st.c}">${st.t}</span></div>`}).join('');
   const kind=(lab,a)=>{if(!a.length)return '';const r=a.filter(x=>x.ok).length/a.length;return `<div class="drow k" title="${lab}：一次答对 ${a.filter(x=>x.ok).length}/${a.length} 题"><span class="dname">${lab}</span><span class="dtrack"><span class="dfill" style="width:${Math.round(r*100)}%"></span></span><span class="dval">${pct(r)}<small>${a.length} 题</small></span><span></span></div>`};
   const adv=repAdvice(D).map(([c,t,b])=>`<li class="adv ${c}"><b>${t}</b><span>${b}</span></li>`).join('');
   const rangeName=REP_DAYS?`最近 ${REP_DAYS} 天`:'全部记录';
@@ -715,8 +762,8 @@ function showTask(boxSel,domains){
   box.innerHTML=`<div class="task-h">🐻 小熊的小任务 <small>请爸爸妈妈陪着一起做，做完后家长按住下面的按钮</small></div><p class="task-t">${TASKS[d]}</p><button type="button" class="task-done"><span class="fill"></span>✓ 我们完成啦（家长按住）</button>`;
   const btn=box.querySelector('.task-done');
   holdable(btn,()=>{
-    if(TASK_NOW.done)return;TASK_NOW.done=true;const st=rand(STICKERS);placeSticker(st);   // 版本 31（ENG-067）：亲子任务送的贴纸也直接贴进贴纸册
-    btn.textContent=`完成啦！小熊送你一张 ${st}`;btn.disabled=true;sUp();burst(innerWidth/2,innerHeight*.6);say(kid()?`${kid()}和爸爸妈妈真棒！`:'和爸爸妈妈一起完成啦，真棒！');
+    if(TASK_NOW.done)return;TASK_NOW.done=true;
+    btn.textContent='★ 完成啦！真棒！';btn.disabled=true;if(typeof starBurst==='function')starBurst();sUp();burst(innerWidth/2,innerHeight*.6);say(kid()?`${kid()}和爸爸妈妈真棒！`:'和爸爸妈妈一起完成啦，真棒！');
   },1500);
   return d;
 }
@@ -769,9 +816,9 @@ function fillVoiceTip(){
   const usePack=S.voicePack&&PACKS&&PACKS.find(p=>p.id===S.voicePack);
   const miss=store.get('xxs-voice-miss',[]).length;
   if(usePack){
-    el.textContent=PACK&&PACK.loading?'正在下载小熊的声音（第一次需要联网，约几 MB），下载好之前先用系统声音……'
-      :PACK&&PACK.failed?'小熊的声音没下载成功（可能没联网），先用系统声音。联网后重新打开游戏会再试。'
-      :`正在用小熊的声音。你录过的句子仍然用你的声音；静音模式下也能听到。${miss?`（有 ${miss} 句还没有小熊语音，会用系统声音读）`:''}`;
+    const pk=PACK?.id===S.voicePack?PACK:null;
+    const detail=pk?.idxReady?'你录过的句子仍用你的声音。':pk?.failed?'暂用系统声音，恢复联网后会重试。':'索引加载前先用系统声音。';
+    el.textContent=`小熊的声音 · ${packStatus(pk)}。 ${detail}${miss?`（有 ${miss} 句还没有小熊语音，会用系统声音读）`:''}`;
     return;
   }
   if(!voices.length){el.textContent='这台设备没有找到普通话语音。'+(PACKS?'可以在上面选「小熊的声音」。':'');return}
@@ -782,41 +829,113 @@ function fillVoiceTip(){
 function drawDiag(){
   const el=$('#diag');if(!el)return;
   const ss='speechSynthesis' in window;
-  el.textContent='状态：音效 '+(ac?ac.state:'未启动')+' · 读题 '+(ss?(speechUnlocked?'已解锁':'未解锁'):'不支持')+' · 中文声音 '+voices.length+' 个'+(zhVoice?'（'+zhVoice.name+'）':'')+' · '+(navigator.audioSession?'会话 '+navigator.audioSession.type:'无会话接口')+' · 最近一次读题：'+lastSpeech+' · 小熊语音：'+(PACK?(PACK.id+(PACK.buf?' 已就绪 '+Object.keys(PACK.idx).length+' 段':PACK.loading?' 下载中':PACK.failed?' 没下载成功':' 未就绪')+' · 播放成功 '+(PACK.okN||0)+' 次'+(PACK.mode==='el'?' · 用音频播放':'')+(PACK.err?' · 解码出错：'+PACK.err:'')+(PACK.err2?' · 播放出错：'+PACK.err2:'')):'未使用')+' · 英文回声：'+(!echoOn()?'关':EN&&EN.buf?'已就绪 '+Object.keys(EN.idx).length+' 段'+(EN.mode==='el'?' · 用音频播放':''):EN&&EN.loading?'下载中':EN&&EN.failed?'没下载成功':EPACK?'未就绪':'没有英文包')+' · 英文整句：'+(S.enMode!==true?'关':ES&&ES.buf?'已就绪 '+Object.keys(ES.idx).length+' 段':ES&&ES.loading?'下载中':ES&&ES.failed?'没下载成功':ESINFO?'未就绪':'没有整句包')+' · 缺语音 '+store.get('xxs-voice-miss',[]).length+' 句';
+  const describe=pk=>packStatus(pk)+(pk?.idxReady?' '+Object.keys(pk.idx).length+' 段':'')+(pk?.mode==='el'?' · 用音频播放':'');
+  const bearPack=PACK?.id===S.voicePack?PACK:null;
+  const bearVoice=bearPack?[
+    bearPack.id+' '+describe(bearPack),
+    '播放成功 '+(bearPack.okN||0)+' 次',
+    bearPack.err&&'解码出错：'+bearPack.err,
+    bearPack.err2&&'播放出错：'+bearPack.err2
+  ].filter(Boolean).join(' · '):S.voicePack?'未就绪':'未使用';
+  el.textContent=[
+    '状态：音效 '+(ac?ac.state:'未启动'),
+    '读题 '+(ss?(speechUnlocked?'已解锁':'未解锁'):'不支持'),
+    '中文声音 '+voices.length+' 个'+(zhVoice?'（'+zhVoice.name+'）':''),
+    navigator.audioSession?'会话 '+navigator.audioSession.type:'无会话接口',
+    '最近一次读题：'+lastSpeech,
+    '小熊语音：'+bearVoice,
+    '英文回声：'+(echoOn()||S.enMode===true?describe(EN):'关'),
+    '英文整句：'+(S.enMode===true?describe(ES):'关'),
+    '缺语音 '+store.get('xxs-voice-miss',[]).length+' 句'
+  ].join(' · ');
 }
+let panelTab='daily';
+function setPanelTab(tab){
+  panelTab=tab||'daily';
+  document.querySelectorAll('#panel .ptab').forEach(b=>b.setAttribute('aria-selected',String(b.dataset.ptab===panelTab)));
+  document.querySelectorAll('#panel .ptab-pane').forEach(p=>p.hidden=p.dataset.pane!==panelTab);
+  const p=$('#panel');if(p)p.scrollTop=0;
+  if(panelTab==='sync')drawDiag();
+}
+document.querySelectorAll('#panel .ptab').forEach(b=>{
+  b.addEventListener('click',()=>setPanelTab(b.dataset.ptab));
+  b.addEventListener('keydown',e=>{
+    const tabs=[...document.querySelectorAll('#panel .ptab')],i=tabs.indexOf(b);
+    if(e.key==='ArrowRight'||e.key==='ArrowLeft'){e.preventDefault();const nx=tabs[(i+(e.key==='ArrowRight'?1:-1)+tabs.length)%tabs.length];nx.focus();setPanelTab(nx.dataset.ptab)}
+  });
+});
+const advFold=$('#panelAdv');if(advFold)advFold.addEventListener('toggle',()=>{if(advFold.open)drawDiag()});
 function openPanel(){
   syncStopArmed=false;$('#syncStop').textContent='在这台设备上关闭';drawSync();
   setTimeout(drawDiag,50);
   $('#voice').checked=S.voice;$('#muteAll').checked=!!S.mute;$('#r9').checked=S.rounds===9;$('#kidName').value=S.kidName||'';$('#dayLimit').value=String(S.dayLimit||0);
-  $('#music').checked=S.music;$('#echo').checked=echoOn();$('#enMode').checked=S.enMode===true;$('#showText').checked=!!S.showText;$('#rate').value=S.rate;$('#sfx').value=S.sfx;fillVoices();
+  $('#music').checked=S.music;$('#echo').checked=echoOn();$('#enMode').checked=S.enMode===true;if($('#uiLang'))$('#uiLang').value=S.lang||'';$('#showText').checked=!!S.showText;$('#rate').value=S.rate;$('#sfx').value=S.sfx;fillVoices();
   resetArmed=false;$('#reset').textContent='清空进度';
+  setPanelTab(panelTab);
   drawReport();$('#panelWrap').hidden=false;
 }
 // 家长门：要按住一段时间才生效（孩子随手一点不会触发）。键盘回车直接生效，方便家长用电脑。
+// 手指滑出按钮仍算按住。老系统捕获不住时，才用 pointerleave 取消。
 function holdable(btn,fn,ms){
-  let t=0;ms=ms||800;btn.style.setProperty('--hold',ms+'ms');
+  let t=0,pid=null;ms=ms||800;btn.style.setProperty('--hold',ms+'ms');btn.style.touchAction='none';
+  const end=()=>{clearTimeout(t);t=0;btn.classList.remove('holding');const id=pid;pid=null;if(id!=null)try{if(btn.hasPointerCapture(id))btn.releasePointerCapture(id)}catch(e){}};
   btn.addEventListener('contextmenu',e=>e.preventDefault());
-  btn.addEventListener('pointerdown',()=>{btn.classList.add('holding');t=setTimeout(()=>{btn.classList.remove('holding');fn()},ms)});
-  ['pointerup','pointerleave','pointercancel'].forEach(e=>btn.addEventListener(e,()=>{clearTimeout(t);btn.classList.remove('holding')}));
+  btn.addEventListener('pointerdown',e=>{
+    if(e.button)return;end();pid=e.pointerId;try{btn.setPointerCapture(pid)}catch(e2){}
+    btn.classList.add('holding');t=setTimeout(()=>{end();fn()},ms);
+  });
+  btn.addEventListener('pointerup',e=>{if(pid==null||e.pointerId===pid)end()});
+  btn.addEventListener('pointercancel',e=>{if(pid==null||e.pointerId===pid)end()});
+  btn.addEventListener('lostpointercapture',e=>{if(pid!=null&&e.pointerId===pid)end()});   // 松开捕获会同步再进一次，pid 已空就直接返回
+  btn.addEventListener('pointerleave',e=>{if(pid!=null&&btn.hasPointerCapture&&btn.hasPointerCapture(pid))return;if(pid==null||e.pointerId===pid)end()});
   btn.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();fn()}});
 }
 holdable($('#parentBtn'),openPanel,3000);
-// 🏠：做题时要按住 1.5 秒（防误触，退出后可以接着玩），其他页面点一下就回家
+// 🏠：做题时要按住 1.5 秒（防误触，退出后可以接着玩），其他页面点一下就回家。手指滑出小房子仍算按住。
 (()=>{
-  const b=$('#homeBtn');let t=0,raf=0,t0=0,homeHelpT=0;const MS=1500;
-  const stop=()=>{clearTimeout(t);cancelAnimationFrame(raf);b.style.setProperty('--p',0)};
+  const b=$('#homeBtn');let t=0,raf=0,t0=0,pid=null,homeHelpT=0;const MS=1500;
+  b.style.touchAction='none';
+  const stop=()=>{clearTimeout(t);t=0;cancelAnimationFrame(raf);raf=0;b.style.setProperty('--p',0);const id=pid;pid=null;if(id!=null)try{if(b.hasPointerCapture(id))b.releasePointerCapture(id)}catch(e){}};
   const tick=()=>{b.style.setProperty('--p',Math.min(1,(performance.now()-t0)/MS));raf=requestAnimationFrame(tick)};
   b.addEventListener('contextmenu',e=>e.preventDefault());
-  b.addEventListener('pointerdown',()=>{if(SCREEN!=='play')return;t0=performance.now();tick();t=setTimeout(()=>{stop();show('home')},MS);if(!$('#buddy').hidden)bearSay(HELP.help_home,1800)});
-  ['pointerup','pointerleave','pointercancel'].forEach(e=>b.addEventListener(e,stop));
-  b.addEventListener('pointerup',()=>{if(SCREEN==='play'&&performance.now()-t0<MS-50&&Date.now()-homeHelpT>8000){homeHelpT=Date.now();helpSay('help_home',2200)}});   // 版本 31（ENG-026）：没按够就松手，说一次怎么回家（8 秒内不重复）
+  b.addEventListener('pointerdown',e=>{
+    if(SCREEN!=='play'||e.button)return;
+    stop();pid=e.pointerId;try{b.setPointerCapture(pid)}catch(e2){}
+    t0=performance.now();tick();t=setTimeout(()=>{stop();show('home')},MS);
+    if(!$('#buddy').hidden)bearSay(HELP.help_home,1800);
+  });
+  b.addEventListener('pointerup',e=>{
+    if(pid!=null&&e.pointerId!==pid)return;
+    const early=SCREEN==='play'&&t&&performance.now()-t0<MS-50;   // 版本 31（ENG-026）：没按够就松手，说一次怎么回家（8 秒内不重复）
+    stop();
+    if(early&&Date.now()-homeHelpT>8000){homeHelpT=Date.now();helpSay('help_home',2200)}
+  });
+  b.addEventListener('pointercancel',e=>{if(pid==null||e.pointerId===pid)stop()});
+  b.addEventListener('lostpointercapture',e=>{if(pid!=null&&e.pointerId===pid)stop()});
+  b.addEventListener('pointerleave',e=>{if(pid!=null&&b.hasPointerCapture&&b.hasPointerCapture(pid))return;if(pid==null||e.pointerId===pid)stop()});
   b.addEventListener('click',e=>{if(SCREEN!=='play'||e.detail===0)show('home')});   // e.detail===0：键盘回车
 })();
-function closePanel(){
+function syncPanelFields(){
   S.voice=$('#voice').checked;S.rounds=$('#r9').checked?9:6;S.kidName=$('#kidName').value.trim().slice(0,6);S.dayLimit=+$('#dayLimit').value;
-  saveS();$('#panelWrap').hidden=true;if(!$('#home').hidden)drawHome();
+  saveS();
+}
+function closePanel(){
+  syncPanelFields();$('#panelWrap').hidden=true;if(!$('#home').hidden)drawHome();
 }
 $('#panel').addEventListener('submit',e=>{e.preventDefault();closePanel()});
+$('#panelClose').addEventListener('click',closePanel);
+{let maskDown=false;const pw=$('#panelWrap');pw.addEventListener('pointerdown',e=>{maskDown=e.target===pw});pw.addEventListener('click',e=>{if(maskDown&&e.target===pw)closePanel();maskDown=false})}
+document.addEventListener('keydown',e=>{
+  if(e.key!=='Escape')return;
+  if(!$('#recWrap').hidden){stopRec();WZ.on=false;$('#recWrap').hidden=true;drawRecCount()}
+  else if(!$('#repWrap').hidden){$('#repWrap').hidden=true;$('#repCopyBox').hidden=true;drawReport()}
+  else if(!$('#panelWrap').hidden)closePanel();
+});
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&!$('#panelWrap').hidden)syncPanelFields()});
+/* 设置项全量即时生效 */
+$('#kidName').addEventListener('change',()=>{const v=$('#kidName').value.trim().slice(0,6);if(v===S.kidName)return;S.kidName=v;saveS();if(!$('#home').hidden)drawHome();toast(v?`小名已保存为「${v}」`:'已清除小名')});
+$('#dayLimit').addEventListener('change',e=>{S.dayLimit=+e.target.value;saveS();TODAY=null;if(!$('#home').hidden)drawHome();toast(S.dayLimit?`每日时长已设为 ${S.dayLimit} 分钟`:'已设为不限制时长')});
+$('#r9').addEventListener('change',e=>{S.rounds=e.target.checked?9:6;saveS();toast(`「练一练」已设为每局 ${S.rounds} 题`)});
 /* 声音设置即时生效，方便边调边听 */
 $('#voiceSel').addEventListener('change',async e=>{
   const v=e.target.value;audio();
@@ -840,58 +959,62 @@ $('#reset').addEventListener('click',()=>{
   if(!resetArmed){resetArmed=true;$('#reset').textContent=SYNC.code?'再点一次确认：所有设备的学习进度都会清空':'再点一次确认清空';return}
   // 版本 25：清空每种能力的级别、成长报告的答题记录、故事进度（✓ 和接着玩）；贴纸册、录音、设置、今天玩过的时长保留
   RESET_AT=Date.now();store.set('xxs-reset-at',RESET_AT);
-  P=blankP();saveP(true);LOGD.r=[];saveLog();STORY_LOG={last:'',plays:{}};store.set('xxs-story',STORY_LOG);EN_LOG={last:{},zh:{}};store.set('xxs-enlog',EN_LOG);clearResume();TODAY=null;markDirty();
+  P=blankP();saveP(true);LOGD.r=[];saveLog(true);STORY_LOG={last:'',plays:{}};store.set('xxs-story',STORY_LOG);EN_LOG={last:{},zh:{}};store.set('xxs-enlog',EN_LOG);clearResume();TODAY=null;markDirty();
   resetArmed=false;$('#reset').textContent='已清空';drawReport();drawHome();toast(SYNC.code?'已清空，会同步到其他设备':'已清空学习进度');
 });
 
-/* ================= 录我的声音：录音 ================= */
+/* ================= 录我的声音：录音（核心 12 句陪伴包 + 全量分步引导） ================= */
+const CORE_REC_KEYS=['p1','p2','p3','p4','p5','retry','help_drag','help_tap','help_choose','help_home','help_rest','sleep'];
+const FLAT=PHRASES.flatMap(g=>g.items.map(([k,t])=>({k,t,g:g.g})));
+const CORE_FLAT=CORE_REC_KEYS.map(k=>FLAT.find(x=>x.k===k)).filter(Boolean);
+const WZ={on:false,intro:true,i:0,just:false,mode:'core'};
+const wizList=()=>WZ.mode==='core'?CORE_FLAT:FLAT;
 function drawRecCount(){
   const n=PHRASES.reduce((a,g)=>a+g.items.filter(([k])=>REC[k]).length,0);
-  const el=$('#recCount');if(el)el.textContent=`已录 ${n} / ${PHRASE_TOTAL} 句。录过的句子会用你的声音读，没录的用小熊的声音读。`;
+  const cn=CORE_FLAT.filter(x=>REC[x.k]).length;
+  const el=$('#recCount');if(el)el.textContent=`高频陪伴包已录 ${cn} / ${CORE_FLAT.length} 句（全部已录 ${n} / ${PHRASE_TOTAL} 句）。录过的句子用你的声音读，没录的用小熊的声音读。`;
 }
-const WZ={on:false,intro:true,i:0,just:false};
-const FLAT=PHRASES.flatMap(g=>g.items.map(([k,t])=>({k,t,g:g.g})));
 function recRedraw(){
   $('#wizBox').hidden=!WZ.on;$('#recList').hidden=WZ.on;$('#wizStart').hidden=WZ.on;$('#recIntro').hidden=WZ.on;
   if(WZ.on)drawWiz();else drawRecList();
 }
 function drawWiz(){
-  const box=$('#wizBox');const done=FLAT.filter(x=>REC[x.k]).length;
+  const box=$('#wizBox'),list=wizList(),done=list.filter(x=>REC[x.k]).length,isCore=WZ.mode==='core';
   if(WZ.intro){
     box.innerHTML=`<div class="wz">
-      <p class="wz-text" style="font-size:clamp(24px,6vw,32px)">用你的声音给孩子读题</p>
+      <p class="wz-text" style="font-size:clamp(22px,5.6vw,30px)">${isCore?'⭐ 3 分钟高频陪伴包（12 句）':'用你的声音给孩子读全部台词'}</p>
       <ol class="wz-steps">
         <li><span class="n" style="background:#E8453C">1</span><span>屏幕上会出现一句话。点<b>红色大按钮</b>，然后对着手机把这句话说出来。</span></li>
         <li><span class="n" style="background:#24345A">2</span><span>说完点<b>「说完了，点我停止」</b>。忘了点也没关系，8 秒后会自动停。</span></li>
         <li><span class="n" style="background:#3BB273">3</span><span>手机会自动放一遍刚才的录音。满意就点<b>「好的，下一句」</b>，不满意就点<b>「重录」</b>。</span></li>
       </ol>
-      <p class="wz-note">· 第一次录音时 Safari 会问「是否允许使用麦克风」，请点<b>「允许」</b>。<br>· 找个安静的地方，手机离嘴一拃远，用平时跟孩子说话的开心语气就好，不用字正腔圆。<br>· 一共 ${FLAT.length} 句，可以随时退出，下次接着录。先录的 7 句夸奖和提示，孩子听到得最多。<br>· 没开云端保存时，录音只存在这台设备上；开了云端保存会自动同步到其他设备。</p>
-      <button type="button" class="wz-big" data-a="begin">${done?'接着录（已录 '+done+' 句）':'开始录第一句'}</button>
-      <button type="button" class="link" data-a="exit">不用引导，看全部句子</button></div>`;
-  }else if(WZ.i>=FLAT.length){
+      <p class="wz-note">· 第一次录音时 Safari 会问「是否允许使用麦克风」，请点<b>「允许」</b>。<br>· 找个安静的地方，手机离嘴一拃远，用平时跟孩子说话的开心语气就好。<br>· ${isCore?`这 ${list.length} 句是夸奖、帮忙和晚安，孩子每局都会听到，录完就很有陪伴感！`:`一共 ${list.length} 句，可以随时退出，下次接着录。`}<br>· 没开云端保存时，录音只存在这台设备上；开了云端保存会自动同步到其他设备。</p>
+      <button type="button" class="wz-big" data-a="begin">${done?`接着录（已录 ${done} / ${list.length} 句）`:'开始录第一句'}</button>
+      <button type="button" class="link" data-a="exit">不用引导，按分组挑着录</button></div>`;
+  }else if(WZ.i>=list.length){
     box.innerHTML=`<div class="wz">
-      <p class="wz-text">🎉 录完啦！</p>
-      <p class="wz-tip">一共录了 ${done} / ${FLAT.length} 句。孩子玩的时候，这些句子都会用你的声音来读。</p>
-      <button type="button" class="wz-big" style="background:var(--good);box-shadow:0 6px 0 #2A8656" data-a="close">完成</button>
-      <button type="button" class="link" data-a="exit">看全部句子，挑几句重录</button></div>`;
+      <p class="wz-text">🎉 ${isCore?'陪伴包录完啦！':'全部录完啦！'}</p>
+      <p class="wz-tip">${isCore?`12 句高频陪伴台词已录 ${done} / ${list.length} 句，孩子玩的时候最常听到这些声音！`:`一共录了 ${done} / ${list.length} 句。孩子玩的时候，这些句子都会用你的声音来读。`}</p>
+      ${isCore?'<button type="button" class="wz-big" style="background:var(--good);box-shadow:0 6px 0 #2A8656" data-a="close">完成，返回家长中心</button><button type="button" class="link" data-a="toall">我还想继续录故事句子</button>':'<button type="button" class="wz-big" style="background:var(--good);box-shadow:0 6px 0 #2A8656" data-a="close">完成</button><button type="button" class="link" data-a="exit">看全部分组，挑几句重录</button>'}</div>`;
   }else{
-    const it=FLAT[WZ.i],on=!!(recState&&recState.key===it.k),has=!!REC[it.k];
+    const it=list[WZ.i],on=!!(recState&&recState.key===it.k),has=!!REC[it.k];
     const tip=on?'正在录音……把上面这句话说出来，说完点下面的按钮。'
       :(WZ.just&&has)?'录好了，刚才自动放了一遍。满意就点「好的，下一句」；不满意就点红色按钮重录。'
       :has?'这句已经录过了。可以听一听，或者点红色按钮重录。'
       :'点下面的红色按钮，然后对着手机说出上面这句话。';
     box.innerHTML=`<div class="wz">
-      <div class="wz-top"><span>第 ${WZ.i+1} / ${FLAT.length} 句 · ${it.g}　（已录 ${done} 句）</span><div class="wz-bar"><i style="width:${Math.round(done/FLAT.length*100)}%"></i></div></div>
+      <div class="wz-top"><span>${isCore?'高频陪伴包 · ':''}第 ${WZ.i+1} / ${list.length} 句 · ${it.g}　（已录 ${done} 句）</span><div class="wz-bar"><i style="width:${Math.round(done/list.length*100)}%"></i></div></div>
       <p class="wz-say">请对着手机说：</p>
       <p class="wz-text">${it.t}</p>
       <p class="wz-tip">${tip}</p>
       <button type="button" class="wz-big${on?' on':''}" data-a="rec">${on?'■ 说完了，点我停止':has?'● 重录这句':'● 开始录音'}</button>
       <div class="wz-row">${on?'':`${has?'<button type="button" data-a="play">▶ 再听一遍</button><button type="button" class="go" data-a="next">✓ 好的，下一句</button>':'<button type="button" data-a="skip">跳过这句</button>'}${WZ.i>0?'<button type="button" data-a="prev">上一句</button>':''}`}</div>
-      ${on?'':'<button type="button" class="link" data-a="exit">先不录了，看全部句子</button>'}</div>`;
+      ${on?'':'<button type="button" class="link" data-a="exit">先不录了，按分组挑着录</button>'}</div>`;
   }
   box.querySelectorAll('[data-a]').forEach(b=>b.addEventListener('click',()=>wizAct(b.dataset.a)));
 }
 function wizAct(a){
-  const it=FLAT[WZ.i];
-  if(a==='begin'){WZ.intro=false;const f=FLAT.findIndex(x=>!REC[x.k]);WZ.i=f<0?0:f;WZ.just=false}
+  const list=wizList(),it=list[WZ.i];
+  if(a==='begin'){WZ.intro=false;const f=list.findIndex(x=>!REC[x.k]);WZ.i=f<0?0:f;WZ.just=false}
+  else if(a==='toall'){WZ.mode='all';WZ.intro=false;const f=FLAT.findIndex(x=>!REC[x.k]);WZ.i=f<0?0:f;WZ.just=false}
   else if(a==='rec'){if(recState&&recState.key===it.k){stopRec();return}WZ.just=false;startRec(it.k);return}

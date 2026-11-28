@@ -1,6 +1,8 @@
 /* ===== 版本 35：提示放进场景（ENG-075，13 第 8 节 7.20；照 S-06 预览「小熊提示对比」的 B） ===== */
-/* ① 上方「小手＋目标示意」一行去掉；喇叭（再听一遍）挪到右上角，不占一行。家长打开「显示文字」时，题目文字跟在喇叭左边 */
-body.thA #play .ask-row{position:absolute;top:calc(env(safe-area-inset-top,0px) + 8px);right:max(10px,env(safe-area-inset-right));z-index:20;margin:0;padding:0;background:none;border:0;box-shadow:none;flex-wrap:nowrap;justify-content:flex-end;max-width:60%}
+/* ① 上方「小手＋目标示意」一行去掉；少字模式下喇叭挪到右上角不占一行；开启「显示文字」时回到顶部流式居中胶囊，防止压画 */
+body.thA.nt #play .ask-row{position:absolute;top:calc(env(safe-area-inset-top,0px) + 8px);right:max(10px,env(safe-area-inset-right));z-index:20;margin:0;padding:0;background:none;border:0;box-shadow:none;flex-wrap:nowrap;justify-content:flex-end;max-width:60%}
+body.thA:not(.nt) #play .ask-row,body.pty:not(.nt) #play .ask-row{position:relative;top:auto;right:auto;max-width:min(92vw,820px);margin:0 auto 2px;background:rgba(251,243,228,.92);border:2.2px solid #4B3326;border-radius:999px;padding:4px 8px 4px 16px;box-shadow:0 3px 0 rgba(75,51,38,.12);flex-wrap:nowrap;justify-content:center}
+body.thA:not(.nt) #play .ask,body.pty:not(.nt) #play .ask{font-size:clamp(16px,calc(var(--u)*2.5),24px);line-height:1.35}
 body.thA #play .replay{width:clamp(44px,calc(var(--u)*5.6),60px);height:clamp(44px,calc(var(--u)*5.6),60px);opacity:.9}
 /* ⑥ 选择题的目标图（小洞、影子、要喂的小动物、要找的颜色形状、要几个……）放在浅色底板上，和背景分开（ENG-073 第 4b、4c） */
 #play .cue.cuecard:not([hidden]){background:rgba(251,243,228,.9);border:2.6px solid rgba(75,51,38,.55);border-radius:calc(var(--u)*2.6);padding:calc(var(--u)*1) calc(var(--u)*2);box-shadow:0 6px 0 rgba(75,51,38,.15)}
@@ -40,7 +42,7 @@ body.thA #play .replay{width:clamp(44px,calc(var(--u)*5.6),60px);height:clamp(44
 
 /* 照 v35（13 第 8 节 7.20）：上方小手＋目标示意这一行不要；喇叭挪到右上角 */
 body.pty #play .act,body.pty #play .goal{display:none}
-body.pty #play .ask-row{position:absolute;top:calc(env(safe-area-inset-top,0px) + 8px);right:max(10px,env(safe-area-inset-right));z-index:20;margin:0;padding:0;background:none;border:0;box-shadow:none}
+body.pty.nt #play .ask-row{position:absolute;top:calc(env(safe-area-inset-top,0px) + 8px);right:max(10px,env(safe-area-inset-right));z-index:20;margin:0;padding:0;background:none;border:0;box-shadow:none}
 body.pty.nt #play .ask-row .ask{display:none}
 body.pty #play .replay{width:clamp(44px,calc(var(--u)*5.6),60px);height:clamp(44px,calc(var(--u)*5.6),60px);opacity:.9}
 body.pty #play .cue{display:none}
@@ -372,7 +374,9 @@ body.thA #play .pfslot.pgap.over{filter:drop-shadow(0 0 calc(var(--u)*.9) rgba(2
 .qnest{width:36%;aspect-ratio:1;position:relative}
 .qnest>svg.qnesta{position:absolute;left:-16%;width:132%;bottom:-8%;height:auto;z-index:2;pointer-events:none}
 .qnest.free::after,.qnest.full::after{display:none}
-.qnest .qp{position:absolute;inset:0;bottom:12%;z-index:1}
+/* 松果的 SVG 比格子高，落下后用底端对齐小窝开口。 */
+#play .qnest>.qp.placed{position:absolute;inset:auto 12% 35%;width:auto;z-index:1}
+#play .qnest.free>.qp.placed{bottom:8%}
 .qholew.over{filter:drop-shadow(0 0 calc(var(--u)*.9) rgba(255,190,50,1))}
 .qgold{position:absolute;left:35%;top:-30%;width:30%;animation:pGift .7s cubic-bezier(.3,1.6,.5,1)}
 .qgold svg{width:100%;height:auto}
@@ -475,6 +479,7 @@ body.thA #play .pfslot.pgap.over{filter:drop-shadow(0 0 calc(var(--u)*.9) rgba(2
 .qeggin i svg{width:100%;height:auto}
 .qsoil{height:calc(var(--u)*12);border-radius:calc(var(--u)*2);background:#9C6B44;border:2.6px solid #4B3326;background-image:repeating-linear-gradient(0deg,transparent 0 calc(var(--u)*2.6),rgba(75,51,38,.25) 0 calc(var(--u)*3))}
 #play .qmech button.qvg{width:100%;position:relative;cursor:pointer;aspect-ratio:100/76}
+#play .qmech button.qvg:enabled:active:not(.done){transform:scale(.94)}
 .qvl,.qvf{position:absolute;left:0;right:0;bottom:0}
 .qvl svg,.qvf svg{width:100%;height:auto}
 .qvf{opacity:0;transform:translateY(30%) scale(.8);transition:transform .35s cubic-bezier(.4,1.5,.5,1),opacity .2s}
@@ -485,7 +490,9 @@ body.thA #play .pfslot.pgap.over{filter:drop-shadow(0 0 calc(var(--u)*.9) rgba(2
 .qgp>svg{width:100%;height:auto}
 .qbub{position:absolute;left:78%;top:-12%;display:flex;gap:6%;padding:8% 10%;background:#FBF3E4;border:2.6px solid #4B3326;border-radius:999px;width:110%;transition:transform .4s ease,opacity .4s ease;transform-origin:0 100%}
 .qbub svg{width:50%;height:auto}
-.qgp.qbubx .qbub{transform:scale(.1);opacity:0}
+.qbub.qveg-tap{width:clamp(38px,75%,64px);aspect-ratio:1;align-items:center;justify-content:center;pointer-events:none}
+.qbub.qveg-tap>svg{width:82%}
+@media(prefers-reduced-motion:no-preference){.qbub.qveg-tap>svg{animation:tapme 1.2s ease-in-out 2}}
 .qpen{display:flex;justify-content:center}
 .qpen>svg{width:100%;height:auto}
 .qpsign{position:absolute;left:38%;top:12%;width:24%}

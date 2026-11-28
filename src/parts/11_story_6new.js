@@ -184,7 +184,7 @@ const G_GIFT={
 const G_LINES=Object.values(G_GIFT).map(g=>g.n+'！');
 const G_T={early:3000,hand:4000,auto:8000,home:1500};   // 谢谢那句开始说 3 秒后（或说完）盒子出来；盒子出来后 4 秒小手、8 秒自动开；打开后 1.5 秒出回家按钮
 let gS={run:-1};   // 这一局结尾的礼物盒状态
-const gNow=()=>{const st=G&&G.story;return SCREEN==='end'&&st&&G_GIFT[st.id]&&gS.run===pEndRun?G_GIFT[st.id]:null};
+const gNow=()=>SCREEN==='end'&&gS.run===pEndRun?(gS.gift||null):null;
 function gClear(){(gS.T||[]).forEach(clearTimeout);gS.T=[]}
 function gAt(ms,f){const run=gS.run;gS.T.push(setTimeout(()=>{if(run===gS.run&&run===pEndRun&&SCREEN==='end')f()},ms))}
 function gStage(){
@@ -199,13 +199,12 @@ function gStage(){
 const _g_endScene=pEndScene;
 pEndScene=function(){
   _g_endScene();
-  const st=G.story,g=st&&G_GIFT[st.id],box=$('#pEnd');gClear();
+  const st=G.story,g=(st&&G_GIFT[st.id])||(!st?rand(Object.values(G_GIFT)):null),box=$('#pEnd');gClear();
   const s=gStage();s.className='g-stage';s.hidden=!g;
   const gf=$('#gGift');if(gf)gf.classList.remove('g-tap');
   if(!g||!box){gS={run:-1};return}
-  gS={run:pEndRun,T:[],shown:false,open:false,spoke:false,guests:box.classList.contains('guests')};
+  gS={run:pEndRun,gift:g,T:[],shown:false,open:false,spoke:false,guests:box.classList.contains('guests')};
   box.classList.add('qgift');
-  box.querySelectorAll('.p-book,.p-st').forEach(x=>x.remove());   // 不再显示贴纸和圆形贴纸册（贴纸已经在 finish 里记进存档）
   if(gf)gf.innerHTML=g.a();
   const hb=$('#pHome');if(hb){hb.classList.add('g-hold');hb.classList.remove('p-bounce')}
   $('#end').classList.add('g-on');
@@ -558,7 +557,7 @@ function qpCones(lv){return ()=>{
       b.classList.add('done','got');sPop();got++;speak('n'+got,CNT[got]);
       const sq=box.querySelector('.qs-cones .qsq'),bk=box.querySelector('.qbasket-n');   // S-34：松果跳进小松鼠的篮子，篮子晃一下
       qFly(b,sq,qCone(),()=>{if(!box.isConnected)return;bk.insertAdjacentHTML('beforeend',`<i>${qCone()}</i>`);qAct(sq,'bk')},{w:b.getBoundingClientRect().width,ax:.26,ay:.86,end:.4});
-      if(got===n)qGo(R,box,700,()=>{box.querySelector('.qs-cones').classList.add('qdone');api.done(box,true)});
+      if(got===n)qGo(R,box,700,()=>{box.querySelector('.qs-cones').classList.add('qdone');api.done(box)});
     }));
     // S-27：松果只露一点，孩子多半点在草丛、落叶、花上——点这一丛就算点了藏在后面的东西；空的草丛轻轻晃一下
     box.querySelectorAll('.qhider').forEach(h=>h.addEventListener('click',e=>{if(e.target.closest('.qpeek'))return;const b=h.querySelector('.qpeek');
@@ -634,7 +633,7 @@ function qpHole(lv){return ()=>{
     let put=0;
     const cfg={targets:()=>put<n?[box.querySelector('.qholew')]:[],onWrong:(el,t)=>api.wrong(t),
       drop:(el,t)=>{const h=box.querySelector('.qnest:not(.full)');if(!h)return 'no';qPut(el,h);h.classList.add('full');put++;sPop();speak('n'+put,CNT[put]);
-        if(put===n){G.echoDone=true;qGo(R,box,800,()=>{box.querySelector('.qs-hole').classList.add('qdone');box.querySelector('.qholew').insertAdjacentHTML('beforeend',`<div class="qgold">${qCone(true)}</div>`);speak('qp_gold','小松鼠送你一颗金松果！');api.done(box,true)})}
+        if(put===n){G.echoDone=true;qGo(R,box,800,()=>{box.querySelector('.qs-hole').classList.add('qdone');box.querySelector('.qholew').insertAdjacentHTML('beforeend',`<div class="qgold">${qCone(true)}</div>`);speak('qp_gold','小松鼠送你一颗金松果！');api.done(box)})}
         return 'ok'}};
     bindSet(box,cfg,'.qp','.qholew');
     return()=>hintOn(box.querySelector('.tray .qp'),box.querySelector('.qholew'));
@@ -1050,11 +1049,21 @@ function qfVeg(lv){return ()=>{
     const m=plots.length,xs=k=>m===2?[42,66][k]:m===3?[34,54,74][k]:[24,38,52,66][k],pxs=k=>m===2?[32,68][k]:m===3?[22,50,78][k]:[30,70,30,70][k],pys=k=>m<=3?76:[64,64,90,90][k];
     box.innerHTML=`<div class="mech qmech qf-veg">${qfStage('qs-veg',2,
       `<div class="qo qsoil" style="--x:${m===4?45:54};--y:80;--px:50;--py:76;--w:${m*13+6};--pw:50"></div>`
-      +plots.map((k,i)=>qo(xs(i),84,11,`<button type="button" class="qvg" data-k="${k}" aria-label="菜"><span class="qvl">${qSv('0 0 100 76',QF_VEG[k].leaf)}</span><span class="qvf">${qSv('0 0 100 100',QF_VEG[k].full)}</span></button>`,{a:'b',px:pxs(i),py:pys(i),pw:12})).join('')
+      +plots.map((k,i)=>qo(xs(i),84,11,`<button type="button" class="qvg" data-k="${k}" aria-label="${enTalk()?'Tap the leaves':'点一下菜叶'}" disabled><span class="qvl">${qSv('0 0 100 76',QF_VEG[k].leaf)}</span><span class="qvf">${qSv('0 0 100 100',QF_VEG[k].full)}</span></button>`,{a:'b',px:pxs(i),py:pys(i),pw:12})).join('')
       +`<div class="qo qb qgp" style="--x:12;--y:96;--px:18;--py:42;--w:15;--pw:13">${qSv('0 0 120 140',Q_FAM.grandpa())}<div class="qbub">${want.map(k=>qSv('0 0 100 100',QF_VEG[k].full)).join('')}</div></div>`)}</div>`;
-    const my=token;let busy=true,got=0;R.qHide=()=>{if(my!==token)return;box.querySelector('.qgp').classList.add('qbubx');busy=false};
+    const my=token,leaves=box.querySelectorAll('.qvg'),bubble=box.querySelector('.qgp .qbub');
+    let busy=true,got=0;
+    R.qHide=()=>{
+      if(!busy||my!==token||SCREEN!=='play')return;
+      busy=false;
+      bubble.classList.add('qveg-tap');
+      bubble.innerHTML=UI.hand;
+      $('#ask').textContent=enTalk()?'Tap the leaves':'点一下菜叶';
+      leaves.forEach(b=>{b.disabled=false});
+      speak(null,'点一点。');
+    };
     if(!PV.freeze)setTimeout(R.qHide,PV.look||4600);
-    box.querySelectorAll('.qvg').forEach(b=>b.addEventListener('click',()=>{
+    leaves.forEach(b=>b.addEventListener('click',()=>{
       if(locked||busy||b.classList.contains('done'))return;
       const k=b.dataset.k;b.classList.add('up');sPop();
       if(want.includes(k)){b.classList.add('done');got++;api.good(k);

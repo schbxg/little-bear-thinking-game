@@ -1,8 +1,8 @@
 /* ================= 首页（孩子用）：小熊 + 故事小路 + 贴纸册 ================= */
-// 没走完的故事：每过一站存一次，退出、切走、被系统关掉都能接着玩（24 小时内有效）
+// 没走完的故事：每过一站存一次，退出、切走、被系统关掉都能接着玩（7 天内有效）。走完才算玩过，到点睡觉也不把这次算完
 let RESUME=store.get('xxs-resume',null);
 if(RESUME&&!RESUME.v37&&RESUME.sid!=='guests')RESUME=null;   // 版本 37：5 个故事换成新的，旧的「接着玩」站对不上，不接着玩
-function resumeFor(id){return RESUME&&RESUME.sid===id&&Date.now()-RESUME.t<864e5&&RESUME.i>0&&RESUME.i<((RESUME.seq&&RESUME.seq.length)||5)?RESUME:null}
+function resumeFor(id){return RESUME&&RESUME.sid===id&&Date.now()-RESUME.t<7*864e5&&RESUME.i>0&&RESUME.i<((RESUME.seq&&RESUME.seq.length)||5)?RESUME:null}
 function saveResume(){
   if(!G.story||!G.seq)return;
   if(G.i>0&&G.i<G.seq.length){RESUME={sid:G.story.id,i:G.i,seq:G.seq.slice(),got:G.marks.slice(0,G.i),t:Date.now(),v37:1,en:G.en?1:0};store.set('xxs-resume',RESUME)}   // 版本 39：多一个 en。这一局已经用英文开始的，接着玩仍是英文
@@ -10,8 +10,19 @@ function saveResume(){
 }
 function clearResume(id){if(RESUME&&(!id||RESUME.sid===id)){RESUME=null;store.set('xxs-resume',null)}}
 function nextStory(){const r=RESUME&&STORIES.find(x=>resumeFor(x.id));return r||pickStory()}
+function syncPathLine(){
+  const path=$('#path');if(!path||$('#home').hidden)return;
+  const svg=path.querySelector('.path-svg');if(!svg)return;
+  const pr=path.getBoundingClientRect();if(!pr.width||!pr.height)return;
+  const pts=[...path.querySelectorAll('.node .disc')].map(d=>{const r=d.getBoundingClientRect();return[r.left+r.width/2-pr.left,r.top+r.height/2-pr.top]});
+  if(pts.length<2){svg.innerHTML='';return}
+  let d=`M${pts[0][0].toFixed(1)} ${pts[0][1].toFixed(1)}`;
+  for(let i=1;i<pts.length;i++){const [x0,y0]=pts[i-1],[x1,y1]=pts[i],mx=(x0+x1)/2,my=(y0+y1)/2+(i%2?14:-14);d+=` Q${mx.toFixed(1)} ${my.toFixed(1)} ${x1.toFixed(1)} ${y1.toFixed(1)}`}
+  svg.innerHTML=`<path d="${d}" fill="none" stroke="#E9D6B6" stroke-width="18" stroke-linecap="round" stroke-linejoin="round"/><path d="${d}" fill="none" stroke="#A98D6E" stroke-width="4" stroke-linecap="round" stroke-dasharray="2 14"/>`;
+}
+addEventListener('resize',()=>requestAnimationFrame(syncPathLine));
 function drawHome(){
-  const nx=nextStory(),path=$('#path');path.innerHTML='';
+  const nx=nextStory(),path=$('#path');path.innerHTML='<svg class="path-svg" aria-hidden="true"></svg>';
   STORIES.forEach(st=>{
     const r=resumeFor(st.id),b=document.createElement('button');b.type='button';
     b.className='node'+(st===nx?' next':'');b.dataset.id=st.id;
@@ -23,6 +34,7 @@ function drawHome(){
     path.appendChild(b);
   });
   drawBookBadge();drawMuteBadge();setScene('home');
+  requestAnimationFrame(syncPathLine);
   const left=Math.max(0,Math.ceil(limitToday()-minutesToday()));
   $('#todayLine').textContent=S.dayLimit?(left>0?`家长：今天还能玩约 ${left} 分钟`:'家长：今天的时间到了（可以在睡觉画面按住加 5 分钟）'):'';
 }
@@ -44,7 +56,7 @@ function drawCourse(box){
     const same=r.lv===v&&r.focus===f;
     const recTxt=(r.lv?`固定 ${'★'.repeat(r.lv)}`:'自动')+(r.focus?' + 重点':'');
     return `<div class="ct-row${f?' focus':''}" data-id="${d.id}">
-      <div class="ct-name"><span class="ic">${d.icon}</span><b>${d.name}</b><small><span class="mst" title="已掌握的级别">${[0,1,2].map(i=>`<i class="${p.mastered[i]?'on':''}">★</i>`).join('')}</span>现在练 ${'★'.repeat(cur)} ${d.levels[cur-1]}${o.n?` · 最近一次答对 ${pct(o.rate)}（${o.n} 题）`:''}</small></div>
+      <div class="ct-name"><span class="ic">${E(d.icon)}</span><b>${d.name}</b><small><span class="mst" title="已掌握的级别">${[0,1,2].map(i=>`<i class="${p.mastered[i]?'on':''}">★</i>`).join('')}</span>现在练 ${'★'.repeat(cur)} ${d.levels[cur-1]}${o.n?` · 最近一次答对 ${pct(o.rate)}（${o.n} 题）`:''}</small></div>
       <select class="ct-lv" aria-label="${d.name}的难度"><option value="0"${!v?' selected':''}>自动</option><option value="1"${v===1?' selected':''}>固定 ★</option><option value="2"${v===2?' selected':''}>固定 ★★</option><option value="3"${v===3?' selected':''}>固定 ★★★</option></select>
       <label class="ct-f"><input type="checkbox" class="ct-focus"${f?' checked':''}>重点</label>
       <button type="button" class="ct-go">练一练</button>
@@ -278,12 +290,12 @@ function mHome(kind,n){return ()=>{
     return()=>{const p=box.querySelector('.tray .piece');if(p)hintOn(p,box.querySelector(`.home[data-k="${p.dataset.k}"]`))};
   }};
 }}
-// 拼图
+// 拼图（暖暖绘本风：#4B3326 描边 + 暖色盘，与 8 大故事完全统一）
 const PICS=[
- `<rect width="300" height="300" fill="#BFE4EE"/><rect y="215" width="300" height="85" fill="#8ACB6A"/><circle cx="245" cy="58" r="30" fill="#FFC83A"/><rect x="62" y="132" width="128" height="98" fill="#E8453C"/><polygon points="50,138 126,70 202,138" fill="#93582F"/><rect x="112" y="172" width="32" height="58" fill="#F5B800"/><rect x="76" y="150" width="26" height="24" fill="#fff"/><rect x="150" y="150" width="26" height="24" fill="#fff"/><rect x="232" y="168" width="14" height="62" fill="#93582F"/><circle cx="239" cy="152" r="32" fill="#2FA84F"/>`,
- `<rect width="300" height="300" fill="#7EC8E3"/><rect y="250" width="300" height="50" fill="#F3D9A4"/><path d="M40 300 Q30 250 50 210 Q60 250 55 300Z" fill="#2FA84F"/><path d="M262 300 Q250 240 272 200 Q282 250 276 300Z" fill="#2FA84F"/><polygon points="72,150 26,108 26,192" fill="#FF7A4D"/><ellipse cx="150" cy="150" rx="88" ry="56" fill="#FF7A4D"/><path d="M130 96 Q160 70 176 100Z" fill="#F5B800"/><circle cx="196" cy="138" r="12" fill="#fff"/><circle cx="199" cy="138" r="6" fill="#24345A"/><circle cx="236" cy="70" r="10" fill="none" stroke="#fff" stroke-width="4"/><circle cx="256" cy="40" r="6" fill="none" stroke="#fff" stroke-width="3"/>`,
- `<rect width="300" height="300" fill="#D9F0F7"/><circle cx="60" cy="60" r="26" fill="#FFC83A"/><rect y="200" width="300" height="100" fill="#8A97A8"/><rect x="20" y="246" width="50" height="8" fill="#fff"/><rect x="125" y="246" width="50" height="8" fill="#fff"/><rect x="230" y="246" width="50" height="8" fill="#fff"/><rect x="50" y="150" width="200" height="60" rx="14" fill="#2F7BE0"/><path d="M95 150 L120 108 L190 108 L215 150Z" fill="#2F7BE0"/><path d="M110 148 L128 118 L150 118 L150 148Z" fill="#fff"/><path d="M160 148 L160 118 L184 118 L202 148Z" fill="#fff"/><circle cx="100" cy="212" r="24" fill="#24345A"/><circle cx="200" cy="212" r="24" fill="#24345A"/><circle cx="100" cy="212" r="9" fill="#ccc"/><circle cx="200" cy="212" r="9" fill="#ccc"/>`,
- `<rect width="300" height="300" fill="#FFF3C4"/><rect y="240" width="300" height="60" fill="#8ACB6A"/><rect x="144" y="150" width="12" height="100" fill="#2FA84F"/><ellipse cx="124" cy="210" rx="26" ry="12" fill="#2FA84F"/><ellipse cx="176" cy="190" rx="26" ry="12" fill="#2FA84F"/><circle cx="150" cy="80" r="30" fill="#F7A9A0"/><circle cx="196" cy="110" r="30" fill="#F7A9A0"/><circle cx="104" cy="110" r="30" fill="#F7A9A0"/><circle cx="178" cy="160" r="30" fill="#F7A9A0"/><circle cx="122" cy="160" r="30" fill="#F7A9A0"/><circle cx="150" cy="125" r="28" fill="#F5B800"/><ellipse cx="246" cy="58" rx="18" ry="12" fill="#B57EDC"/><ellipse cx="266" cy="58" rx="18" ry="12" fill="#B57EDC"/><rect x="254" y="48" width="4" height="22" fill="#24345A"/>`
+ `<rect width="300" height="300" fill="#F3E6D0"/><path d="M0 205 Q150 185 300 205 V300 H0Z" fill="#9DB98A" stroke="#4B3326" stroke-width="3"/><circle cx="245" cy="56" r="28" fill="#EBB43A" stroke="#4B3326" stroke-width="3"/><rect x="136" y="72" width="22" height="36" rx="4" fill="#9C6B44" stroke="#4B3326" stroke-width="3"/><rect x="62" y="132" width="128" height="96" rx="8" fill="#FBF3E4" stroke="#4B3326" stroke-width="3.5"/><polygon points="46,136 126,68 206,136" fill="#D9573B" stroke="#4B3326" stroke-width="3.5" stroke-linejoin="round"/><rect x="110" y="168" width="32" height="60" rx="4" fill="#B97A4E" stroke="#4B3326" stroke-width="3"/><circle cx="135" cy="198" r="3" fill="#EBB43A"/><rect x="74" y="150" width="26" height="24" rx="4" fill="#CFE0EA" stroke="#4B3326" stroke-width="2.8"/><rect x="152" y="150" width="26" height="24" rx="4" fill="#CFE0EA" stroke="#4B3326" stroke-width="2.8"/><rect x="234" y="166" width="16" height="62" rx="4" fill="#9C6B44" stroke="#4B3326" stroke-width="3"/><circle cx="242" cy="146" r="34" fill="#8FAE83" stroke="#4B3326" stroke-width="3.2"/><circle cx="228" cy="136" r="5" fill="#D9573B"/><circle cx="254" cy="152" r="5" fill="#D9573B"/>`,
+ `<rect width="300" height="300" fill="#9CC0D6"/><path d="M0 245 Q150 232 300 245 V300 H0Z" fill="#EBCB8F" stroke="#4B3326" stroke-width="3"/><path d="M36 270 Q24 230 44 196 Q58 230 50 270Z" fill="#8FAE83" stroke="#4B3326" stroke-width="3" stroke-linejoin="round"/><path d="M256 270 Q242 222 264 186 Q278 222 270 270Z" fill="#8FAE83" stroke="#4B3326" stroke-width="3" stroke-linejoin="round"/><polygon points="72,150 24,108 24,192" fill="#D9573B" stroke="#4B3326" stroke-width="3.2" stroke-linejoin="round"/><path d="M126 98 Q158 72 174 102Z" fill="#EBB43A" stroke="#4B3326" stroke-width="3" stroke-linejoin="round"/><ellipse cx="152" cy="150" rx="84" ry="54" fill="#D9573B" stroke="#4B3326" stroke-width="3.5"/><path d="M124 98 Q138 150 124 202 M146 96 Q158 150 146 204" fill="none" stroke="#FBF3E4" stroke-width="10" stroke-linecap="round"/><circle cx="196" cy="138" r="6" fill="#4B3326"/><circle cx="188" cy="154" r="6" fill="#E88C7A" opacity=".6"/><circle cx="240" cy="72" r="10" fill="#FBF3E4" fill-opacity=".6" stroke="#4B3326" stroke-width="2.8"/><circle cx="258" cy="42" r="6.5" fill="#FBF3E4" fill-opacity=".6" stroke="#4B3326" stroke-width="2.4"/>`,
+ `<rect width="300" height="300" fill="#D3E6EE"/><circle cx="58" cy="58" r="26" fill="#EBB43A" stroke="#4B3326" stroke-width="3"/><path d="M0 198 Q100 162 200 192 T300 186 V210 H0Z" fill="#B7CFA6" stroke="#4B3326" stroke-width="2.6"/><rect y="202" width="300" height="98" fill="#9E9589" stroke="#4B3326" stroke-width="3"/><rect x="22" y="248" width="48" height="8" rx="4" fill="#FBF3E4"/><rect x="126" y="248" width="48" height="8" rx="4" fill="#FBF3E4"/><rect x="230" y="248" width="48" height="8" rx="4" fill="#FBF3E4"/><path d="M52 154 H248 Q260 154 260 168 V204 Q260 212 248 212 H52 Q40 212 40 204 V168 Q40 154 52 154Z" fill="#6F9CC8" stroke="#4B3326" stroke-width="3.5"/><path d="M88 154 L112 110 H188 L214 154 Z" fill="#6F9CC8" stroke="#4B3326" stroke-width="3.5" stroke-linejoin="round"/><path d="M108 150 L124 120 H148 V150 Z M158 150 V120 H182 L198 150 Z" fill="#CFE0EA" stroke="#4B3326" stroke-width="2.6" stroke-linejoin="round"/><circle cx="96" cy="212" r="24" fill="#6B4A36" stroke="#4B3326" stroke-width="3.2"/><circle cx="204" cy="212" r="24" fill="#6B4A36" stroke="#4B3326" stroke-width="3.2"/><circle cx="96" cy="212" r="9" fill="#FBF3E4"/><circle cx="204" cy="212" r="9" fill="#FBF3E4"/>`,
+ `<rect width="300" height="300" fill="#FBF3E4"/><path d="M0 232 Q150 214 300 232 V300 H0Z" fill="#8FAE83" stroke="#4B3326" stroke-width="3"/><rect x="142" y="148" width="14" height="104" rx="5" fill="#6E9466" stroke="#4B3326" stroke-width="3"/><ellipse cx="118" cy="208" rx="26" ry="12" transform="rotate(-14 118 208)" fill="#8FAE83" stroke="#4B3326" stroke-width="3"/><ellipse cx="178" cy="190" rx="26" ry="12" transform="rotate(14 178 190)" fill="#8FAE83" stroke="#4B3326" stroke-width="3"/>${[...Array(10).keys()].map(i=>`<ellipse cx="150" cy="64" rx="14" ry="28" transform="rotate(${i*36} 150 120)" fill="#EBB43A" stroke="#4B3326" stroke-width="3"/>`).join('')}<circle cx="150" cy="120" r="32" fill="#9C6B44" stroke="#4B3326" stroke-width="3.5"/><circle cx="140" cy="112" r="3.5" fill="#FBF3E4"/><circle cx="160" cy="114" r="3.5" fill="#FBF3E4"/><circle cx="148" cy="128" r="3.5" fill="#FBF3E4"/><ellipse cx="234" cy="60" rx="18" ry="14" fill="#E58A9A" stroke="#4B3326" stroke-width="2.8"/><ellipse cx="262" cy="60" rx="18" ry="14" fill="#E58A9A" stroke="#4B3326" stroke-width="2.8"/><rect x="245" y="48" width="6" height="26" rx="3" fill="#4B3326"/>`
 ];
 function mPuzzle(cols,rows){return ()=>{
   const pic=rand(PICS),N=cols*rows,w=300/cols,h=300/rows;
@@ -359,6 +371,9 @@ function mFeed(kind){return ()=>{
     return()=>hintOn(box.querySelector('.piece[data-ok="1"]'),eat);
   }};
 }}
+let roundCleanup=null;
+function clearRoundCleanup(){if(roundCleanup){roundCleanup();roundCleanup=null}}
+
 // 连线
 function mConnect(kind){return ()=>{
   const pool=kind==='food'?FOOD.map(x=>({l:x.a,r:x.f})):GROW.map(x=>({l:x.c,r:x.a}));
@@ -368,7 +383,7 @@ function mConnect(kind){return ()=>{
     // 版本 31（ENG-071）：两边都能当起点（从右往左拖也算）；拖拽容错和其他拖的玩法共用 dragPicker（经过即记住、停 0.2 秒锁定、就近吸附、靠近发光、空处松手弹回不算错）
     const wrap=box.querySelector('.conn'),svg=box.querySelector('.lines'),done=[];let tmp=null,from=null;
     const ctr=el=>{const a=wrap.getBoundingClientRect(),r=el.getBoundingClientRect();return[r.left+r.width/2-a.left,r.top+r.height/2-a.top]};
-    const redraw=()=>{if(!wrap.isConnected){removeEventListener('resize',redraw);return}   // 离开这一题后不再画（v30 以前离场后还会访问已删除的节点，见 08）
+    const redraw=()=>{if(!wrap.isConnected)return;
       svg.innerHTML=done.map(i=>{const[a,b]=ctr(box.querySelector(`.L[data-i="${i}"]`)),[c,d]=ctr(box.querySelector(`.R[data-i="${i}"]`));return `<line x1="${a}" y1="${b}" x2="${c}" y2="${d}" class="ok"/>`}).join('')+(tmp?`<line x1="${tmp[0]}" y1="${tmp[1]}" x2="${tmp[2]}" y2="${tmp[3]}" class="tmp"/>`:'')};
     addEventListener('resize',redraw);
     const other=n=>[...box.querySelectorAll(n.classList.contains('L')?'.R:not(.done)':'.L:not(.done)')];
@@ -378,9 +393,11 @@ function mConnect(kind){return ()=>{
       if(L.dataset.i===R.dataset.i){done.push(L.dataset.i);L.classList.add('done');R.classList.add('done');api.good(R.dataset.w);redraw();if(done.length===ps.length)api.done(wrap)}
       else{redraw();api.wrong(b)}
     };
+    const cancelDrag=[];
     box.querySelectorAll('.cnode').forEach(N=>{
       let pid=null,moved=false,sx=0,sy=0,pk=null;
       const stop=()=>{pid=null;pk&&pk.cancel();pk=null;clearOver()};
+      cancelDrag.push(()=>{if(pid===null)return;const id=pid;stop();try{N.releasePointerCapture(id)}catch(_){}});
       N.addEventListener('pointerdown',e=>{if(locked||N.classList.contains('done'))return;e.preventDefault();pid=e.pointerId;moved=false;sx=e.clientX;sy=e.clientY;
         pk=dragPicker(()=>other(N),t=>{if(pid===null||!moved)return;const id=pid;stop();try{N.releasePointerCapture(id)}catch(_){}tryPair(N,t)});
         try{N.setPointerCapture(pid)}catch(_){}});
@@ -395,6 +412,7 @@ function mConnect(kind){return ()=>{
         if(t)tryPair(N,t);else{tmp=null;redraw()}});   // 没连到任何卡片：线弹回，不算错
       N.addEventListener('pointercancel',()=>{stop();tmp=null;redraw()});
     });
+    roundCleanup=()=>{removeEventListener('resize',redraw);cancelDrag.forEach(cancel=>cancel())};
     return()=>{const L=box.querySelector('.L:not(.done)');if(L)hintOn(L,box.querySelector(`.R[data-i="${L.dataset.i}"]`))};
   }};
 }}

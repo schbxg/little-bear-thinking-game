@@ -8,9 +8,14 @@
 function recMsg(t){const el=$('#recMsg');el.textContent=t||'';el.hidden=!t}
 function drawRecList(){
   const box=$('#recList');box.innerHTML='';
-  PHRASES.forEach(g=>{
-    const h=document.createElement('h3');h.textContent=g.g;box.appendChild(h);
-    if(g.note){const n=document.createElement('p');n.className='gnote';n.textContent=g.note;box.appendChild(n)}
+  PHRASES.forEach((g,gi)=>{
+    const doneN=g.items.filter(([k])=>REC[k]).length,totalN=g.items.length;
+    const det=document.createElement('details');det.className='rec-grp';
+    if(gi===0||g.items.some(([k])=>recState&&recState.key===k))det.open=true;
+    const sum=document.createElement('summary');
+    sum.innerHTML=`<span>${g.g}</span><span class="rec-grp-stat${doneN===totalN?' done':''}">${doneN} / ${totalN}</span>`;
+    det.appendChild(sum);
+    if(g.note){const n=document.createElement('p');n.className='gnote';n.textContent=g.note;det.appendChild(n)}
     g.items.forEach(([k,t])=>{
       const has=!!REC[k],on=recState&&recState.key===k;
       const row=document.createElement('div');row.className='rrow';
@@ -21,8 +26,9 @@ function drawRecList(){
       row.querySelector('[data-a=rec]').addEventListener('click',()=>on?stopRec():startRec(k));
       row.querySelector('[data-a=play]').addEventListener('click',()=>{audio();playRec(k,true)});
       row.querySelector('[data-a=del]').addEventListener('click',async()=>{delete REC[k];delete BUF[k];if(SYNC.code)delRec(k).catch(()=>{});try{await recTx('readwrite',st=>st.delete(k))}catch(e){}recRedraw();drawRecCount()});
-      box.appendChild(row);
+      det.appendChild(row);
     });
+    box.appendChild(det);
   });
 }
 async function startRec(key){
@@ -66,8 +72,9 @@ async function startRec(key){
   recRedraw();
 }
 function stopRec(){if(!recState)return;clearTimeout(recState.timer);try{if(recState.mr.state!=='inactive')recState.mr.stop()}catch(e){}}
-$('#openRec').addEventListener('click',()=>{recMsg('');const n=FLAT.filter(x=>REC[x.k]).length;if(!n){WZ.on=true;WZ.intro=true}recRedraw();$('#recWrap').hidden=false});
-$('#wizGo').addEventListener('click',()=>{WZ.on=true;WZ.intro=true;recMsg('');recRedraw()});
+$('#openRec').addEventListener('click',()=>{recMsg('');const cn=CORE_FLAT.filter(x=>REC[x.k]).length;if(cn<CORE_FLAT.length){WZ.mode='core';WZ.on=true;WZ.intro=true}recRedraw();$('#recWrap').hidden=false});
+const _wizCore=$('#wizCore');if(_wizCore)_wizCore.addEventListener('click',()=>{WZ.mode='core';WZ.on=true;WZ.intro=true;recMsg('');recRedraw()});
+$('#wizGo').addEventListener('click',()=>{WZ.mode='all';WZ.on=true;WZ.intro=true;recMsg('');recRedraw()});
 $('#recBack').addEventListener('click',()=>{stopRec();WZ.on=false;$('#recWrap').hidden=true;drawRecCount()});
 let recClearArmed=false;
 $('#recClear').addEventListener('click',async()=>{
@@ -160,8 +167,8 @@ function pTapHand(el,big){
   hand.animate([{...H(ax+30,ay+80,1),opacity:0},H(ax,ay,1),{...H(ax,ay,.8),offset:.4},{...H(ax,ay,1),offset:.55},{...H(ax,ay,.8),offset:.75},{...H(ax,ay,1),offset:.9},{...H(ax,ay,1),opacity:0}],{duration:2000,easing:'ease-in-out'}).onfinish=()=>hand.remove();
 }
 // 新句子：语音包里有这句、或家长选了系统声音时才说；小熊语音包还没有时不说（免得一句小熊声音、一句系统声音）
-const packHas=t=>!!(PACK&&PACK.buf&&PACK.id===S.voicePack&&packCover(packSegs(t)));
-const usePack=()=>!!(S.voice&&!S.mute&&PACK&&PACK.buf&&PACK.id===S.voicePack);
+const packHas=t=>!!(PACK&&PACK.idxReady&&PACK.id===S.voicePack&&packCover(packSegs(t)));
+const usePack=()=>!!(S.voice&&!S.mute&&PACK&&PACK.idxReady&&PACK.id===S.voicePack);
 function pSayNew(k,t){if(!S.voice||S.mute)return;if(!REC[k]&&usePack()&&!packHas(t))return;speak(k,t)}
 
 /* ---------- ENG-064 首页：下一站会动、小手示范；点图直接开始 ---------- */
@@ -189,6 +196,7 @@ nextRound=function(){
   P_INTRO=null;$('#play').classList.remove('p-introing');return _nextRound();
 };
 function pIntro(st){
+  clearRoundCleanup();
   locked=true;const my=++token;clearIdle();$('#play').classList.add('p-introing');
   setScene(st.custom?'room':sceneOf(st));drawTray();
   $('#cue').hidden=true;$('#cue').innerHTML='';$('#ask').textContent='';
@@ -369,39 +377,30 @@ function pHomeGo(){
   hb.classList.add('p-bounce');setTimeout(()=>{if(SCREEN==='end')pTapHand(hb,true)},600);
 }
 function pEndScene(){
-  const run=++pEndRun,st=G.story,sticker=(G.got||[]).filter(Boolean)[0]||'';
+  const run=++pEndRun,st=G.story;
   let box=$('#pEnd');
   if(!box){box=document.createElement('div');box.id='pEnd';box.className='p-end';$('#endTalkBox').before(box);
     const hb=document.createElement('button');hb.type='button';hb.className='big-btn icon-btn p-home';hb.id='pHome';hb.setAttribute('aria-label','回小熊的家');hb.innerHTML=`<span class="gi">${UI.house}</span>`;
-    hb.addEventListener('click',()=>{audio();show('home')});$('#toBook').after(hb)}
+    hb.addEventListener('click',()=>{audio();show('home')});$('#end .end-go').appendChild(hb)}
   const guests=!!(st&&st.custom);
   box.className='p-end'+(guests?' guests':' other');
   // ENG-091：其他故事不再放圆框场景小图（和首页的故事按钮一模一样，孩子会以为能点）；背景已经是这个故事的场景
   const scene=guests?`<div class="p-row">${GUESTS.map((g,i)=>`<div class="p-pair" data-g="${g.k}" style="--i:${i}"><div class="p-kid">${gArt(g,'calc(var(--u)*var(--pk))')}</div><div class="p-par">${pParArt(g,'calc(var(--u)*var(--pp))')}</div></div>`).join('')}</div>`:'';
-  box.innerHTML=`${scene}<div class="p-book" aria-hidden="true">${UI.book}</div><div class="p-st" aria-hidden="true">${sticker}</div>`;
+  box.innerHTML=scene;
   const hb=$('#pHome');hb.classList.add('p-wait');hb.classList.remove('p-bounce');
   const T=(ms,f)=>setTimeout(()=>{if(run===pEndRun&&SCREEN==='end')f()},ms);
   const showHome=()=>{hb.classList.remove('p-wait');pShown=run;pHomeGo()};
-  const fly=()=>{
-    const s=box.querySelector('.p-st'),bk=box.querySelector('.p-book');if(!s||!bk)return;
-    if(reduced||!document.body.animate||!sticker){s.remove();bk.classList.add('got');return}
-    s.classList.add('on');
-    T(1000,()=>{const a=s.getBoundingClientRect(),b=bk.getBoundingClientRect();
-      s.animate([{transform:'translate(-50%,-50%) scale(1)'},{transform:`translate(calc(-50% + ${b.left+b.width/2-(a.left+a.width/2)}px),calc(-50% + ${b.top+b.height/2-(a.top+a.height/2)}px)) scale(.3)`,opacity:.9}],{duration:1100,easing:'cubic-bezier(.5,0,.3,1)',fill:'forwards'}).onfinish=()=>{s.remove();bk.classList.remove('got');void bk.offsetWidth;bk.classList.add('got');bell(1568,0,.35,.08);bell(2093,.08,.3,.05)}});
-  };
   const ps=$('#end .psum');if(ps)ps.open=false;$('#endTask').hidden=false;
   $('#pKidDid').textContent=P_KIDLINES.length?'原来结尾会对孩子说的：'+P_KIDLINES.join(''):'';
   $('#pWords').textContent=words3Text();
-  if(reduced){box.classList.add('left');fly();showHome();return}
+  if(reduced){box.classList.add('left');showHome();return}
   if(guests){
     T(300,()=>box.classList.add('arrive'));        // 爸爸妈妈来接
     T(2700,()=>box.classList.add('wave'));         // 说谢谢、挥挥手
     T(5400,()=>box.classList.add('leave'));        // 一起走了
-    T(7200,fly);
     T(8400,showHome);
   }else{
-    T(1200,fly);
-    T(3000,showHome);
+    T(1200,showHome);
   }
 }
 
@@ -493,19 +492,19 @@ function actSave(){
   const now=Date.now();
   if(dayKey(now)!==dayKey(G.ts)){   // 跨过半夜：前一天那段先记下来，今天从 0 点重新算
     const mid=new Date(now);mid.setHours(0,0,0,0);const a=actNow(),after=Math.min(a,now-mid.getTime());
-    if(G.i>0||a-after>=6e4){LOGD.s.push({s:G.ts,e:mid.getTime()-1,n:G.i||0,a:Math.round(a-after),st:G.story?G.story.id:'',lb:G.label||''});saveLog()}
+    if(G.i>0||a-after>=6e4){LOGD.s.push({s:G.ts,e:mid.getTime()-1,n:G.i||0,a:Math.round(a-after),st:G.story?G.story.id:'',lb:G.label||''});saveLog(true)}
     G.ts=mid.getTime();G.act=after;if(ACT_ON)ACT_ON=now;
   }
   store.set('xxs-live',{s:G.ts,a:Math.round(actNow()),n:G.i||0,st:G.story?G.story.id:'',lb:G.label||'',t:now});
 }
 logSession=function(n){
   if(!G.seq||!G.ts||G.logged)return;const a=Math.round(actNow());G.logged=true;ACT_ON=0;store.set('xxs-live',null);
-  if(n<1&&a<6e4)return;   // 一题没做、不到 1 分钟的不记
-  LOGD.s.push({s:G.ts,e:Date.now(),n,a,st:G.story?G.story.id:'',lb:G.label||''});saveLog();
+  if(n<1&&a<6e4){saveLog(true);return}   // 一题没做、不到 1 分钟的不记；已经答过的题仍要落盘
+  LOGD.s.push({s:G.ts,e:Date.now(),n,a,st:G.story?G.story.id:'',lb:G.label||''});saveLog(true);
 };
 // 上次玩到一半被刷新、被系统关掉：把那一段补记上
 (()=>{const L=store.get('xxs-live',null);
-  if(L&&L.s&&!LOGD.s.some(x=>x.s===L.s)&&(L.n>=1||L.a>=6e4)){LOGD.s.push({s:L.s,e:L.t||L.s+(L.a||0),n:L.n||0,a:L.a||0,st:L.st||'',lb:L.lb||''});saveLog()}
+  if(L&&L.s&&!LOGD.s.some(x=>x.s===L.s)&&(L.n>=1||L.a>=6e4)){LOGD.s.push({s:L.s,e:L.t||L.s+(L.a||0),n:L.n||0,a:L.a||0,st:L.st||'',lb:L.lb||''});saveLog(true)}
   store.set('xxs-live',null)})();
 setInterval(()=>{actSync();actSave();dozeCheck()},1000);
 document.addEventListener('visibilitychange',()=>{actSync();actSave()});
