@@ -305,7 +305,7 @@ function applyUILang(){
   i18nEl($('#recClear'),'Delete All');
   i18nEl($('#recBack'),'Done, Back');
   const ph=$('#panel .panel-head h2');
-  if(ph){if(!ZH_SNAP.has(ph))ZH_SNAP.set(ph,ph.innerHTML);ph.innerHTML=en?'Parent Center <small style="font-size:12px;color:var(--ink-soft);font-weight:500">v77</small>':ZH_SNAP.get(ph)}
+  if(ph){if(!ZH_SNAP.has(ph))ZH_SNAP.set(ph,ph.innerHTML);ph.innerHTML=en?'Parent Center <small style="font-size:12px;color:var(--ink-soft);font-weight:500">v78</small>':ZH_SNAP.get(ph)}
   i18nAttr($('#panelClose'),'aria-label','Close Parent Center');
   i18nEl($('.ptab[data-ptab="daily"]'),'Daily');
   i18nEl($('.ptab[data-ptab="course"]'),'Course & Report');

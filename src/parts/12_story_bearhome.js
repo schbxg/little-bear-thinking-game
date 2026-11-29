@@ -257,7 +257,7 @@ function playPop() {
 
   const BH_SOCKS = `${BH_SOCK}<g transform="translate(48 8)">${BH_SOCK}</g>`;
   const BH_BOOTS = `${BH_BOOT}<g transform="translate(46 -8)">${BH_BOOT}</g>`;
-  const BH_WORN_COAT = `<g transform="translate(13.8 90) scale(.7 .38)">${BH_COAT}</g>`;
+  const BH_WORN_COAT = `<g transform="translate(19 95) scale(.62 .35)">${BH_COAT}</g>`;
   const BH_WORN_SCARF = `<g transform="translate(20 83) scale(.77 .38)">${BH_SCARF}</g>`;
   const BH_WORN_BOOTS = `
     <g transform="translate(55 122) scale(-.34 .32)">${BH_BOOT}</g>
